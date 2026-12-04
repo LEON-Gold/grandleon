@@ -279,3 +279,21 @@ svg.line circle.me { fill: #7cc4ff; }
 .synccard .lv { margin-top: 0; color: var(--text); }
 #syncdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); margin-left: 6px; vertical-align: middle; }
 #syncdot[data-s=ok] { background: var(--good); } #syncdot[data-s=busy] { background: var(--accent); } #syncdot[data-s=err] { background: var(--bad); }
+
+/* «ارزیابی» (assess.js) */
+.intake { border-color: rgba(242,181,68,.5); margin-top: 14px; } .intake b { font-size: 16px; } .intake p { color: var(--mute); font-size: 13.5px; line-height: 1.9; margin: 6px 0 12px; }
+.assess .ahead { display: flex; justify-content: space-between; align-items: center; color: var(--mute); font-size: 13px; }
+.assess .ahead .back { margin: 0; }
+.aq { padding: 14px 0; border-bottom: 1px solid var(--line); } .aq p { margin: 0 0 10px; font-size: 15px; line-height: 1.9; } .aq p small { color: var(--mute); font-size: 12px; }
+.aq .seg.wrap button { padding: 9px 12px; } .aq .seg.ten button { min-width: 40px; padding: 9px 0; flex: 1 0 40px; }
+.aq .seg button.on { background: color-mix(in srgb, var(--c) 18%, transparent); }
+.anum { display: flex; align-items: center; gap: 10px; } .anum input { max-width: 140px; text-align: center; } .anum span { color: var(--mute); }
+.anav { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin: 18px 0 8px; } .anav small { font-weight: 400; opacity: .8; }
+.ares { padding: 10px 0; border-bottom: 1px solid var(--line); } .ares:last-child { border-bottom: 0; }
+.ares .bar i { background: var(--c); } .ares small { display: block; font-size: 12px; margin-top: 6px; line-height: 1.8; }
+.ares .lo { color: var(--bad); } .ares .hi2 { color: var(--good); } .ares .lv { margin-top: 0; color: var(--text); }
+.card.warn { border-color: rgba(239,107,107,.5); margin: 12px 0; } .card.warn p { font-size: 13.5px; line-height: 1.9; margin: 6px 0 0; }
+.card.kv { margin-top: 12px; } .card.kv .lv { margin: 6px 0; }
+.brk .br.asr .bar i { background: var(--accent); }
+.ares .lv b.num { white-space: nowrap; }
+.aq .seg.ten button { min-width: 0; flex: 1 0 30px; padding: 9px 0; }

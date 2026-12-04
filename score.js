@@ -1,5 +1,6 @@
 // How a dimension's score is made (owner approved 2026-12-05, «بسازیم»):
-//   final = data   (owner 2026-12-05: «خودت مشخص کن، نمی‌خوام نمره بذارم»: no self score any more)
+//   final = the assessment (assess.js) blended with the data: data weight = share of parts with data, at most 70%
+//   (owner 2026-12-05: no self score; the professional assessment replaces it)
 //   data  = the weighted average of each part's rate (0–1) over the last 30 days, × 10
 //   self  = the latest 1–10 the owner gave the dimension
 // A part with no data yet is left out (not counted as zero); coverage says how many parts have data. Each part's
@@ -101,9 +102,12 @@ export function partRates(S, k) {
 export function dimScore(S, k) {
   const L = partRates(S, k), use = L.filter(x => x.r !== null && x.w > 0), sw = use.reduce((a, x) => a + x.w, 0);
   const data = sw ? use.reduce((a, x) => a + x.w * x.r, 0) / sw * 10 : null;
-  const self = null, final = data;
+  // the assessment (assess.js) is the starting point; as more parts have data, the data counts more (up to 70%)
+  const A = S.assess && S.assess.cur && S.assess.cur.res && S.assess.cur.res[k], assess = A && A.s !== null ? A.s : null;
+  const n0 = L.filter(x => x.w > 0).length, wd = n0 ? Math.min(0.7, use.length / n0) : 0;
+  const self = null, final = data !== null && assess !== null ? wd * data + (1 - wd) * assess : data ?? assess;
   const r1 = v => v === null ? null : Math.round(v * 10) / 10;
-  return { data: r1(data), self, final: r1(final), cover: use.length, n: L.filter(x => x.w > 0).length, parts: L };
+  return { data: r1(data), self, assess, wd, final: r1(final), cover: use.length, n: L.filter(x => x.w > 0).length, parts: L };
 }
 
 // keep today's finals; the start of the path is the first day kept

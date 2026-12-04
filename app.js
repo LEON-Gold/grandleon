@@ -10,6 +10,8 @@ import { dimScore, snapshot, histAt, histFirst } from "./score.js";
 import { systemModule, TARGET } from "./system.js";
 import { coachModule } from "./coach.js";
 import { syncModule } from "./sync.js";
+import { assessModule } from "./assess.js";
+import { faFull as faFullJ } from "./jdate.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -183,8 +185,9 @@ function line(k) {
 // which part pulls the score down: each part's rate, its weight, the lowest one marked; tap a row to open the part
 function breakdown(k, sc) {
   const use = sc.parts.filter(x => x.r !== null && x.w > 0), lo0 = use.length > 1 ? use.reduce((a, b) => b.r < a.r ? b : a) : null, low = lo0 && use.some(x => x.r > lo0.r) ? lo0 : null;
-  return `<h2>نمره از کجا آمده <small>از داده‌های ۳۰ روز اخیر</small></h2>
-  <section class="card brk" style="--c:${cv(k)}">${sc.parts.map(x => `<div class="br${x === low ? " low" : ""}${x.w ? "" : " off"}"${x.sub ? ` data-sub="${x.sub}"` : ""}>
+  const A = sc.assess !== null && sc.assess !== undefined ? `<div class="br asr"><span class="t">ارزیابی<small>${sc.data !== null ? "سهم " + fa(Math.round((1 - sc.wd) * 100)) + "٪" : "تنها منبع فعلاً"}</small></span><span class="bar"><i style="width:${sc.assess * 10}%"></i></span><b class="num">${fa(sc.assess)}</b></div>` : "";
+  return `<h2>نمره از کجا آمده <small>ارزیابی${sc.data !== null ? " + داده‌های ۳۰ روز اخیر" : ""}</small></h2>
+  <section class="card brk" style="--c:${cv(k)}">${A}${sc.parts.map(x => `<div class="br${x === low ? " low" : ""}${x.w ? "" : " off"}"${x.sub ? ` data-sub="${x.sub}"` : ""}>
       <span class="t">${esc(x.name)}${x.w !== 1 ? `<small>وزن ${fa(x.w)}</small>` : ""}${x === low ? `<small class="lo">پایین‌ترین</small>` : ""}</span>
       ${x.r === null ? `<span class="na">هنوز داده نیست</span>` : `<span class="bar"><i style="width:${Math.round(x.r * 100)}%"></i></span><b class="num">${fa(Math.round(x.r * 100))}٪</b>`}</div>`).join("")}
     <button class="add" data-act="weights" data-k="${k}">وزن بخش‌ها</button></section>`;
@@ -217,10 +220,17 @@ function goals(all) {
 }
 function me() {
   const L = S.log.slice(0, 14), top = Math.max(10, ...Object.values(S.stats));
-  return `${hero()}${sys.best(DIMS, cv)}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
+  return `${hero()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
   <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+}
+
+// the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
+function intake() {
+  const c = assess.cur(), age = c ? Math.round((new Date(today()) - new Date(c.day)) / 864e5) : null;
+  if (c && age < 30) return "";
+  return `<section class="card intake"><b>${c ? "وقت ارزیابی ماهانه است" : "اول، ارزیابی شروع"}</b><p>${c ? "یک ماه از ارزیابی قبلی گذشته. دوباره جواب بده تا مسیرت دیده شود." : "حدود ۱۵ تا ۲۰ دقیقه، ۹۱ سؤال کوتاه در ۸ بُعد. سیستم و مربی از نتیجه‌ی همین ارزیابی می‌فهمند از کجا شروع کنی."}</p><button class="btn wide" data-act="assess">${c ? "ارزیابی دوباره" : "شروع ارزیابی"}</button></section>`;
 }
 
 function syncCard() {
@@ -253,6 +263,13 @@ const coach = coachModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
+// «ارزیابی» (assess.js): the professional intake that sets every dimension's starting score
+let assessOn = false;
+const assess = assessModule({
+  get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), faFull: d => faFullJ(d),
+  close: () => { assessOn = false; render(); scrollTo(0, 0); },
+});
+
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
   get S() { return S; },
@@ -261,7 +278,7 @@ const sync = syncModule({
 
 function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
-  $("#app").innerHTML = tab === "today" ? hero() + sys.panel(DIMS, cv) + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "today" ? hero() + intake() + sys.panel(DIMS, cv) + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
     : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -280,6 +297,7 @@ const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type
 
 document.addEventListener("click", e => {
   if (sys.click(e.target)) return;
+  if (assessOn && assess.click(e.target)) return;
   const g = e.target.closest("[data-sub],[data-act=back-dim]");
   if (g) { sub = g.dataset.sub || null; render(); scrollTo(0, 0); return; }
   const pp = e.target.closest("[data-p]");
@@ -287,7 +305,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
   if (b && body.click(b)) return;
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; render(); scrollTo(0, 0); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; assessOn = false; render(); scrollTo(0, 0); return; }
   if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; sub = null; render(); scrollTo(0, 0); return; }
   if (t.dataset.score) { const L = S.scores[dim], v = +t.dataset.score, d = today();
     if (L.length && L[L.length - 1][0] === d) L[L.length - 1][1] = v; else { L.push([d, v]); gain(10, null); }
@@ -307,6 +325,8 @@ document.addEventListener("click", e => {
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
+  if (a === "assess") { assessOn = true; assess.start(0); render(); scrollTo(0, 0); }
+  if (a === "assessres") { assessOn = true; assess.showResult(); render(); scrollTo(0, 0); }
   if (a === "syncon") sheet(`<h3>وصل کردن این دستگاه</h3><p class="hint">کلید گیت‌هاب مخزن «grandleon-data» را اینجا بگذار. کلید فقط روی همین دستگاه می‌ماند. اولین دستگاهی که وصل می‌شود اطلاعاتش را می‌فرستد؛ بقیه همان را می‌گیرند.</p><input name="t" dir="ltr" autocomplete="off" placeholder="github_pat_…">`, null, f => {
     sync.connect(f.get("t")).then(e => { toast(e || "این دستگاه وصل شد"); render(); }); });
   if (a === "syncnow") sync.run().then(() => { render(); toast(sync.status().err || "همگام شد"); });
@@ -325,7 +345,7 @@ document.addEventListener("submit", e => {
   else S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false });
   save(); render();
 });
-document.addEventListener("input", e => parts.input(e));
+document.addEventListener("input", e => { if (assess.input(e)) return; parts.input(e); });
 document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
 

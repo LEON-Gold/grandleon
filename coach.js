@@ -16,6 +16,8 @@ const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، د�
 - اگر مأموریتی با یکی از «candidates» جور است، id آن را در cand بگذار تا اپ خودش از روی داده تأییدش کند. وگرنه cand را خالی بگذار.
 - time ساعت پیشنهادی شروع (HH:MM) بین بیداری و خواب، یا "".
 - xp: کوچک ۱۰، متوسط ۲۰ تا ۳۰، سخت ۴۰ تا ۶۰. سختی را با tier بالا ببر؛ اگر دیروز بد گذشت، امروز را شدنی ولی جدی بگیر.
+- «assessment» نتیجه‌ی ارزیابی تخصصی من است (WHO-5، PHQ-2، GAD-2، PSS-4، UWES-3، SWLS، تنهایی ۳ سؤالی، فعالیت به سبک IPAQ، BMI). نقطه‌ی شروع را از آن بفهم و مأموریت‌ها را روی «weak»ها بچین، با تکیه بر «strong»ها.
+- اگر screeningFlags خالی نیست، مهربان و جدی باش، فشار را کم کن و پیشنهاد کن با روان‌شناس یا مشاور صحبت کنم؛ تشخیص نده.
 - توصیه‌ی پزشکی، دارویی یا رژیم سخت نده؛ رژیم و تمرین فقط از برنامه‌ی مربی‌ام.
 - شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
 
@@ -46,6 +48,9 @@ export function coachModule(ctx) {
       plans: { diet: s.body.diet.plans.length ? "دارد" : "هنوز ندارد", workout: s.body.workout.plans.length ? "دارد" : "هنوز ندارد" },
       system: { streak: y.streak, tier: Math.min(3, Math.floor(y.streak / 7)) + 1, last7: (y.log || []).slice(0, 7), todayQuests: y.q.map(q => ({ t: q.t, done: q.done })) },
       myDailyQuests: s.quests.map(q => ({ t: q.t, done: s.done.includes(q.id) })), goals: s.goals.map(g => ({ t: g.t, steps: g.steps.length, done: g.steps.filter(z => z.ok).length })),
+      assessment: s.assess && s.assess.cur ? { date: faFull(s.assess.cur.day), byDimension: Object.fromEntries(Object.keys(DIMS_FA).map(k => { const r = s.assess.cur.res[k]; return [DIMS_FA[k], { score: r.s, weak: r.low, strong: r.high }]; })),
+        measures: { ...s.assess.cur.res.body.extra, ...s.assess.cur.res.psyche.extra, ...s.assess.cur.res.work.extra, ...s.assess.cur.res.people.extra, ...s.assess.cur.res.meaning.extra }, screeningFlags: s.assess.cur.res.flags,
+        history: (s.assess.hist || []).slice(-6) } : "هنوز ارزیابی نشده",
       lastNotes: (y.notes || []).slice(-3),
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
     };
