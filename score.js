@@ -54,7 +54,9 @@ function rate(p, d) {
       const f = acts.sort()[0], W = weeks(f), have = new Set(acts.filter(x => x >= startOf(f)).map(weekStart)); return W.filter(w => have.has(w)).length / W.length; }
     case "ledger": { const T = d.tx.filter(t => t.day >= from0() && t.day <= today()); if (!T.length) return null;
       const sum = (dir, c) => T.filter(t => t.dir === dir && (!c || t.cat === c)).reduce((a, t) => a + t.amt, 0), I = sum("in"), O = sum("out");
-      const cats = Object.keys(d.budget || {}), kept = cats.length ? cats.filter(c => sum("out", c) <= d.budget[c]).length / cats.length : null;
+      const cats = Object.keys(d.budget || {}), K = cats.map(c => sum("out", c) <= d.budget[c] ? 1 : 0);
+      if (d.total) K.push(O <= d.total ? 1 : 0);
+      const kept = K.length ? K.reduce((a, b) => a + b, 0) / K.length : null;
       const sav = I ? clamp((I - O) / I / 0.2) : null;
       const L = [kept, sav].filter(x => x !== null); return L.length ? L.reduce((a, b) => a + b, 0) / L.length : null; }
     case "debts": { if (!d.items.length) return null; const O = d.items.filter(x => !x.done); if (!O.length) return 1; return 1 - O.filter(x => x.due && x.due < today()).length / O.length; }

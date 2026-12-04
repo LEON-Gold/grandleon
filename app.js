@@ -293,14 +293,16 @@ render();
 
 // a one-time import of data the owner gave in chat (app/start.json, not in git): items are added once, by title
 async function seed() {
-  let x; try { const r = await fetch("start.json", { cache: "no-store" }); if (!r.ok) return; x = await r.json(); } catch { return; }
-  S.seeded = S.seeded || []; if (S.seeded.includes(x.id)) return;
+  let X; try { const r = await fetch("start.json", { cache: "no-store" }); if (!r.ok) return; X = await r.json(); } catch { return; }
+  S.seeded = S.seeded || []; let n = 0;
+  for (const x of [].concat(X)) { if (S.seeded.includes(x.id)) continue; n++;
   S.parts = S.parts || {};
   for (const [id, v] of Object.entries(x.parts)) { const d = S.parts[id] || (S.parts[id] = {});
     for (const [f, val] of Object.entries(v)) {
       if (Array.isArray(val)) { d[f] = d[f] || []; for (const it of val) if (!d[f].some(y => (y.t || y.name) === (it.t || it.name))) d[f].push({ id: uid(), ...it }); }
       else if (val && typeof val === "object") d[f] = { ...(d[f] || {}), ...val };
       else d[f] = val; } }
-  S.seeded.push(x.id); save(); render(); toast("اطلاعات شروع وارد شد");
+  S.seeded.push(x.id); }
+  if (n) { save(); render(); toast("اطلاعات تازه وارد شد"); }
 }
 seed();

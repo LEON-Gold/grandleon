@@ -153,6 +153,7 @@ export function partsModule(ctx) {
     const T = monthTx(d, monthOff), sumOf = (dir, c) => T.filter(t => t.dir === dir && (!c || t.cat === c)).reduce((a, t) => a + t.amt, 0), I = sumOf("in"), O = sumOf("out");
     return `<div class="mnav"><button data-p="lmon" data-v="1">‹ ماه قبل</button><b>${MONTHS[mm - 1]} ${fa(yy).replace(/٬/g, "")}</b><button data-p="lmon" data-v="-1" ${monthOff ? "" : "disabled"}>ماه بعد ›</button></div>
       <div class="kpis"><div><small>درآمد</small><b class="num up">${money(I)}</b></div><div><small>خرج</small><b class="num down">${money(O)}</b></div><div><small>مانده</small><b class="num">${money(I - O)}</b></div></div>
+      ${d.total ? `<section class="card cat"><div class="lv"><span>بودجه‌ی کل ماه</span><span class="num">${money(O)} از ${money(d.total)}</span></div><div class="bar${O > d.total ? " over" : ""}"><i style="width:${Math.min(100, O / d.total * 100)}%"></i></div><small class="hint">${O > d.total ? money(O - d.total) + " تومان بیشتر از بودجه" : money(d.total - O) + " تومان مانده"}</small></section>` : ""}
       <button class="btn wide" data-p="lnew" data-part="${p.id}">+ تراکنش تازه</button>
       <h2>خرج به تفکیک <small><button class="linkb" data-p="lbud" data-part="${p.id}">بودجه‌ها</button></small></h2>
       <section class="card cats">${p.out.map(c => { const s = sumOf("out", c), b = d.budget[c] || 0; if (!s && !b) return ""; return `<div class="cat"><div class="lv"><span>${c}</span><span class="num">${money(s)}${b ? " از " + money(b) : ""}</span></div>${b ? `<div class="bar${s > b ? " over" : ""}"><i style="width:${Math.min(100, s / b * 100)}%"></i></div>` : ""}</div>`; }).join("") || `<div class="empty">این ماه خرجی ثبت نشده.</div>`}</section>
@@ -174,8 +175,8 @@ export function partsModule(ctx) {
   }
   function budgetSheet(p) {
     const d = D(p);
-    ctx.sheet(`<h3>بودجه‌ی ماهانه (تومان)</h3>${p.out.map(c => `<label>${c}</label><input name="b_${c}" inputmode="numeric" data-money value="${d.budget[c] ? money(d.budget[c]) : ""}">`).join("")}`,
-      f => { for (const c of p.out) { const v = num(f.get("b_" + c)); if (v) d.budget[c] = v; else delete d.budget[c]; } });
+    ctx.sheet(`<h3>بودجه‌ی ماهانه (تومان)</h3><label><b>کل ماه</b></label><input name="b__total" inputmode="numeric" data-money value="${d.total ? money(d.total) : ""}">${p.out.map(c => `<label>${c}</label><input name="b_${c}" inputmode="numeric" data-money value="${d.budget[c] ? money(d.budget[c]) : ""}">`).join("")}`,
+      f => { d.total = num(f.get("b__total")) || 0; for (const c of p.out) { const v = num(f.get("b_" + c)); if (v) d.budget[c] = v; else delete d.budget[c]; } });
   }
 
   // debts
