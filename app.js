@@ -5,6 +5,7 @@
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
 import { bodyModule, blank as bodyBlank } from "./body.js";
+import { partsModule } from "./parts.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -135,7 +136,7 @@ function dimPage(k) {
   <section class="card dhead" style="--c:${cv(k)}"><div class="top"><div><div class="name">${name}</div><div class="hi">${about}</div></div><div class="big num">${v ? fa(v) : "–"}<small>/۱۰</small></div></div>
     <div class="chips"><span class="chip">امتیاز این بُعد <b>${fa(S.stats[k])}</b></span><span class="chip">ثبت‌ها <b>${fa(L.length)}</b></span>${L.length > 1 ? `<span class="chip">از شروع <b>${(v - first(k) >= 0 ? "+" : "−") + fa(Math.abs(v - first(k)))}</b></span>` : ""}</div></section>
 
-  ${k === "body" ? body.cards() : ""}
+  ${k === "body" ? body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
   <h2>نمره‌ی امروز <small>${mine ? "ثبت شده؛ دوباره بزنی عوض می‌شود" : "امروز چند می‌دهی؟"}</small></h2>
   <section class="card" style="--c:${cv(k)}"><div class="score">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-score="${n}" class="${mine && v === n ? "on" : ""}">${fa(n)}</button>`).join("")}</div></section>
 
@@ -162,7 +163,7 @@ function line(k) {
   const grid = [1, 5, 10].map(v => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${px - 6}" y="${Y(v) + 4}" class="gl" text-anchor="end">${fa(v)}</text>`).join("");
   const pts = L.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
   return `<svg class="line" viewBox="0 0 ${W} ${H + 16}" style="--c:${cv(k)}">${grid}<polyline points="${pts}"/>${L.map(([d, v]) => `<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.5"/>`).join("")}
-    <text x="${px}" y="${H + 12}" class="gl" text-anchor="start">${faDay(L[0][0])}</text>${L.length > 1 ? `<text x="${W - px}" y="${H + 12}" class="gl" text-anchor="end">${faDay(L[L.length - 1][0])}</text>` : ""}</svg>`;
+    <text x="${px}" y="${H + 12}" class="gl" text-anchor="start">⁧${faDay(L[0][0])}⁩</text>${L.length > 1 ? `<text x="${W - px}" y="${H + 12}" class="gl" text-anchor="end">⁧${faDay(L[L.length - 1][0])}⁩</text>` : ""}</svg>`;
 }
 
 function questRow(q) {
@@ -204,11 +205,16 @@ const body = bodyModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
   go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); },
 });
+// the parts of every dimension (parts.js)
+const parts = partsModule({
+  get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; }, dimName: k => DIMS[k][0],
+});
 
 function render() {
   rollDay();
   $("#app").innerHTML = tab === "today" ? hero() + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
-    : tab === "dims" ? (dim ? (dim === "body" && sub ? body.page(sub) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
+    : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 
@@ -225,6 +231,10 @@ function sheet(html, k0, onOk) {
 const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type="button" data-s="${k}" style="--c:${cv(k)}">${DIMS[k][0].split(" ")[0]}</button>`).join("")}</div>`;
 
 document.addEventListener("click", e => {
+  const g = e.target.closest("[data-sub],[data-act=back-dim]");
+  if (g) { sub = g.dataset.sub || null; render(); scrollTo(0, 0); return; }
+  const pp = e.target.closest("[data-p]");
+  if (pp && parts.click(pp)) return;
   const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
   if (b && body.click(b)) return;
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
@@ -248,11 +258,13 @@ document.addEventListener("click", e => {
   if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { S = fresh(); save(); render(); }
 });
 document.addEventListener("submit", e => {
+  if (e.target.dataset.pf) { e.preventDefault(); parts.submit(e.target); return; }
   if (e.target.classList.contains("night")) { e.preventDefault(); body.submit(e.target); return; }
   const f = e.target.closest(".addstep,.addnote"); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return;
   if (f.classList.contains("addnote")) { S.notes[f.dataset.k].push({ id: uid(), day: today(), t: v }); gain(5, f.dataset.k); }
   else S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false });
   save(); render();
 });
-document.addEventListener("change", e => { body.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
+document.addEventListener("input", e => parts.input(e));
+document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();

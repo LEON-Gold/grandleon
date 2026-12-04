@@ -191,7 +191,7 @@ export function bodyModule(ctx) {
     const N = B().sleep.nights, W = 340, H = 130, days = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13)), bw = (W - 30) / 14, Y = h => H - h / 12 * H;
     const bars = days.map((d, i) => { const n = N[d]; if (!n) return ""; const h = Math.min(12, hours(n)); return `<rect x="${(26 + i * bw + 3).toFixed(1)}" y="${Y(h).toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${(H - Y(h)).toFixed(1)}" rx="3" class="${h >= goal - 0.25 ? "ok" : "low"}"/>`; }).join("");
     return `<svg class="sleep" viewBox="0 0 ${W} ${H + 16}"><line x1="26" x2="${W}" y1="${Y(goal)}" y2="${Y(goal)}" class="goal"/><text x="22" y="${Y(goal) + 4}" text-anchor="end" class="gl">${fa(goal)}</text>${bars}
-      <text x="26" y="${H + 13}" class="gl">${faDay(days[0])}</text><text x="${W}" y="${H + 13}" text-anchor="end" class="gl">امروز</text></svg>${Object.keys(N).length ? "" : `<div class="empty">از امشب هر شب را ثبت کن.</div>`}`;
+      <text x="26" y="${H + 13}" class="gl">⁧${faDay(days[0])}⁩</text><text x="${W}" y="${H + 13}" text-anchor="end" class="gl">امروز</text></svg>${Object.keys(N).length ? "" : `<div class="empty">از امشب هر شب را ثبت کن.</div>`}`;
   }
   // the bedtime as a daily calendar event, 30 minutes' notice: the phone's own calendar takes it in
   function ics() {
@@ -204,7 +204,6 @@ export function bodyModule(ctx) {
   // ---- events ----
   let q5 = 0;
   function click(t) {
-    if (t.dataset.sub) { ctx.go("body", t.dataset.sub); return true; }
     if (t.dataset.act === "back-body") { ctx.go("body", null); return true; }
     if (t.dataset.tick) { const kind = t.dataset.tick, K = B()[kind], d = today(), p = active(K.plans), id = t.dataset.id;
       const r = K.days[d] || (K.days[d] = { plan: p.id, day: kind === "workout" ? +t.dataset.day : 0, done: [] }), i = r.done.indexOf(id);

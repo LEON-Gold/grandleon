@@ -179,3 +179,36 @@ input[type=time] { direction: ltr; text-align: center; font-size: 18px; font-wei
 .acts details { font-size: 13.5px; color: var(--mute); } .acts summary { cursor: pointer; padding: 4px 0; } .acts ol { margin: 6px 0 0; padding-inline-start: 20px; } .acts li { margin: 3px 0; } .acts b { color: var(--text); }
 .seg.q5 { grid-template-columns: repeat(5, 1fr); } .seg.q5 button { font-size: 12px; padding: 8px 0; }
 .sleep { display: block; width: 100%; direction: ltr; } .sleep .ok { fill: var(--d-body); } .sleep .low { fill: #6b3a2c; } .sleep .goal { stroke: var(--accent); stroke-dasharray: 4 4; } .sleep .gl { fill: var(--mute); font: 11px Vazirmatn, sans-serif; }
+
+/* ---- parts of every dimension (parts.js) ---- */
+.lead { color: var(--mute); margin: -6px 2px 14px; font-size: 13.5px; }
+.mhead .big { font-size: 42px; font-weight: 800; line-height: 1.1; margin-bottom: 8px; } .mhead .big small { font-size: 15px; color: var(--mute); font-weight: 600; }
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 10px; }
+.quick button { border: 1px solid var(--line); background: var(--card2); border-radius: 12px; padding: 10px 0; font-weight: 800; cursor: pointer; color: var(--c); }
+.inl { display: flex; gap: 8px; margin-top: 8px; } .inl input { flex: 1; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.kpis > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; } .kpis small { display: block; color: var(--mute); font-size: 12px; } .kpis b { font-size: 16.5px; }
+.mchart { display: block; width: 100%; direction: ltr; } .mchart .bt { fill: color-mix(in srgb, var(--c) 55%, var(--card2)); } .mchart .ok { fill: var(--c); }
+.mchart .ln { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; } .mchart .dt { fill: var(--c); }
+.mchart .goal { stroke: var(--accent); stroke-dasharray: 4 4; } .mchart .gl { fill: var(--mute); font: 11px Vazirmatn, sans-serif; }
+.mchart .m1 { fill: #ef6b6b; } .mchart .m2 { fill: #ef9a6b; } .mchart .m3 { fill: #c9b26a; } .mchart .m4 { fill: #8fcf8a; } .mchart .m5 { fill: #5ad1a0; }
+.tlist { display: grid; gap: 8px; }
+.titem { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; cursor: pointer; }
+.titem .th { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; } .titem .th span { color: var(--mute); font-size: 12.5px; white-space: nowrap; }
+.titem small { color: var(--mute); font-size: 12.5px; display: block; } .titem .bar { height: 6px; margin-top: 8px; } .titem .bar > i { background: var(--c); } .titem.fin { opacity: .7; }
+.btn.wide { width: 100%; margin-top: 12px; display: block; }
+.mnav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; } .mnav b { font-size: 17px; }
+.mnav button, .linkb { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 13.5px; padding: 6px 2px; } .mnav button[disabled] { color: var(--line); }
+.cats .cat { margin: 6px 0 10px; } .bar.over > i { background: var(--bad); }
+.txs { display: grid; gap: 6px; } .txs.fin { opacity: .6; }
+.tx { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.tx .d { color: var(--mute); font-size: 12px; white-space: nowrap; } .tx .t { flex: 1; min-width: 0; } .tx .t b { display: block; font-size: 14.5px; } .tx .t small { color: var(--mute); font-size: 12px; }
+.tx .a { font-weight: 800; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.person { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.person .t { flex: 1; min-width: 0; cursor: pointer; } .person b { display: block; font-size: 14.5px; } .person small { color: var(--mute); font-size: 12px; }
+.person.due { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
+.jform > small { display: block; color: var(--mute); font-size: 12.5px; margin: 10px 0 5px; } .jform > small:first-child { margin-top: 0; }
+.jform input { margin-top: 8px; } .jpast { display: grid; gap: 6px; }
+textarea.card.big { display: block; padding: 14px; font-size: 15px; line-height: 2; }
+.log { font-size: 13px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.sheet label input[type=checkbox] { width: auto; margin-left: 6px; vertical-align: middle; }
