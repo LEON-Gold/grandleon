@@ -212,3 +212,21 @@ input[type=time] { direction: ltr; text-align: center; font-size: 18px; font-wei
 textarea.card.big { display: block; padding: 14px; font-size: 15px; line-height: 2; }
 .log { font-size: 13px; color: var(--mute); display: flex; flex-wrap: wrap; gap: 6px 12px; }
 .sheet label input[type=checkbox] { width: auto; margin-left: 6px; vertical-align: middle; }
+
+/* scoring (score.js): self layer on the radar, the breakdown card, self dots on the path */
+.radar .self { fill: none; stroke: #7cc4ff; stroke-width: 1.8; stroke-dasharray: 1.5 4; stroke-linecap: round; }
+.legend i.self { border-top: 2px dotted #7cc4ff; }
+.legend i.me { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #7cc4ff; }
+svg.line circle.me { fill: #7cc4ff; }
+.brk { padding-top: 6px; }
+.brk .br { display: grid; grid-template-columns: minmax(0, 1fr) 90px 42px; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.brk .br:last-of-type { border-bottom: 0; }
+.brk .br .t { min-width: 0; font-size: 14px; }
+.brk .br .t small { display: inline-block; margin-inline-start: 6px; font-size: 11px; color: var(--mute); }
+.brk .br .t small.lo { color: var(--bad); }
+.brk .br .bar { height: 6px; margin: 0; }
+.brk .br .bar i { background: var(--c); }
+.brk .br.low .bar i { background: var(--bad); }
+.brk .br b { font-size: 13px; text-align: left; }
+.brk .br .na { grid-column: 2 / 4; font-size: 12px; color: var(--mute); text-align: left; }
+.brk .br.off { opacity: .45; }

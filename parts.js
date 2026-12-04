@@ -138,7 +138,7 @@ export function partsModule(ctx) {
       Object.assign(x, { t: f.get("t").trim(), sub: f.get("sub").trim(), status: f.get("status") });
       if (prog) { x.have = num(f.get("have")); x.total = num(f.get("total")); if (x.total && x.have >= x.total) x.status = p.statuses[p.statuses.length - 1]; }
       if (!i) D(p).items.push(x);
-      if (prog && x.have > had) ctx.gain(5, dimOf(p));
+      if (prog && x.have > had) { ctx.gain(5, dimOf(p)); (x.hist || (x.hist = [])).push({ day: today(), d: x.have - had }); }
       if (x.status === p.statuses[p.statuses.length - 1] && (!i || i.doneDay === undefined)) { x.doneDay = today(); ctx.gain(30, dimOf(p)); ctx.toast(x.t + ": " + x.status); }
     });
   }
