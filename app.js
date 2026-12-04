@@ -1,15 +1,30 @@
-// گرند لئون — the base (2026-12-04): the day as quests, XP and levels, four stats that grow with what you do, big goals
-// broken into steps. Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function
-// below (hero, stats, quests, goals, me) so each can be redesigned or remodelled on its own.
+// گرند لئون (2026-12-04). The day as quests, XP and levels; eight dimensions of growth (from SAMHSA's eight dimensions of
+// wellness, Gallup's five elements and the coaches' wheel of life), each with its own page where a 1–10 score and notes
+// are recorded by date, so the path from today on is kept; the octagon chart shows them all at once against the start.
+// Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
+// dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
 const KEY = "grandleon.v1";
-const STATS = { body: ["بدن", "--s-body"], mind: ["ذهن", "--s-mind"], work: ["کار", "--s-work"], money: ["پول", "--s-money"] };
+// the eight dimensions: key → [name, colour variable, what it covers]
+const DIMS = {
+  body:    ["بدن", "--d-body", "ورزش، خواب، تغذیه، انرژی"],
+  mind:    ["ذهن", "--d-mind", "یادگیری، مهارت، خلاقیت"],
+  psyche:  ["روان", "--d-psyche", "آرامش، احساسات، کنار آمدن با فشار"],
+  work:    ["کار", "--d-work", "شغل، رضایت و رشد کاری"],
+  money:   ["پول", "--d-money", "درآمد، پس‌انداز، خرج، آینده‌ی مالی"],
+  people:  ["روابط", "--d-people", "خانواده، دوستان، حس تعلق"],
+  meaning: ["معنا", "--d-meaning", "هدف، ارزش‌ها، معنای زندگی"],
+  life:    ["محیط و تفریح", "--d-life", "خانه، نظم، سرگرمی، جایی که زندگی می‌کنی"],
+};
+const DK = Object.keys(DIMS);
 const RANKS = [[1, "E"], [5, "D"], [10, "C"], [20, "B"], [35, "A"], [50, "S"]];
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
-const fa = n => Number(n).toLocaleString("fa-IR");
+const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
 const faDate = d => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long", day: "numeric", month: "long" }).format(d);
+const faDay = s => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(new Date(s + "T12:00"));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
+const cv = k => `var(${DIMS[k][1]})`;
 
 // XP to go from level n to n+1 grows slowly: 100, 120, 140 …
 const need = lv => 100 + (lv - 1) * 20;
@@ -17,7 +32,10 @@ const rankOf = lv => RANKS.filter(r => lv >= r[0]).pop()[1];
 
 function fresh() {
   return {
-    name: "لئون", xp: 0, lv: 1, stats: { body: 0, mind: 0, work: 0, money: 0 }, streak: 0, best: 0, day: today(), missed: 0,
+    name: "لئون", xp: 0, lv: 1, streak: 0, best: 0, day: today(), missed: 0,
+    stats: Object.fromEntries(DK.map(k => [k, 0])),        // XP earned in each dimension (from quests and goal steps)
+    scores: Object.fromEntries(DK.map(k => [k, []])),      // [[YYYY-MM-DD, 1..10]] one per day: how you rate it
+    notes: Object.fromEntries(DK.map(k => [k, []])),       // [{id, day, t}] what happened in it
     // quests repeat every day; done[] is today's ticks
     quests: [
       { id: uid(), t: "ورزش ۳۰ دقیقه", s: "body", xp: 30 },
@@ -29,8 +47,16 @@ function fresh() {
   };
 }
 let S = load();
-function load() { try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { return fresh(); } }
+function load() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s) return fresh();
+  // older copies had four stats only: the new dimensions start empty
+  for (const f of ["stats", "scores", "notes"]) { s[f] = s[f] || {}; for (const k of DK) if (s[f][k] === undefined) s[f][k] = f === "stats" ? 0 : []; }
+  return s;
+}
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const last = k => { const L = S.scores[k]; return L.length ? L[L.length - 1][1] : 0; };
+const first = k => { const L = S.scores[k]; return L.length ? L[0][1] : 0; };
 
 // a new day: yesterday's unfinished quests are counted; a day with every quest done keeps the streak
 function rollDay() {
@@ -44,8 +70,8 @@ function rollDay() {
   S.done = []; S.day = today(); save();
 }
 
-function gain(xp, stat) {
-  S.xp += xp; if (stat) S.stats[stat] += Math.max(1, Math.round(xp / 10));
+function gain(xp, k) {
+  S.xp += xp; if (k) S.stats[k] = Math.max(0, S.stats[k] + Math.sign(xp) * Math.max(1, Math.round(Math.abs(xp) / 10)));
   let up = false;
   while (S.xp >= need(S.lv)) { S.xp -= need(S.lv); S.lv++; up = true; }
   while (S.xp < 0 && S.lv > 1) { S.lv--; S.xp += need(S.lv); }
@@ -53,7 +79,7 @@ function gain(xp, stat) {
   if (up) toast("سطح " + fa(S.lv) + " · رتبه " + rankOf(S.lv));
 }
 
-let tab = "today";
+let tab = "today", dim = null;
 const $ = q => document.querySelector(q);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -67,70 +93,152 @@ function hero() {
     <div class="chips"><span class="chip">زنجیره <b>${fa(S.streak)}</b> روز</span><span class="chip">بهترین <b>${fa(Math.max(S.best, S.streak))}</b></span><span class="chip">امروز <b>${fa(S.done.length)}/${fa(S.quests.length)}</b></span></div>
   </section>`;
 }
-function stats() {
-  const top = Math.max(10, ...Object.values(S.stats));
-  return `<div class="stats">${Object.entries(STATS).map(([k, [n, c]]) => `<div class="stat" style="--c:var(${c})"><div class="k"><i></i>${n}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>`;
+
+// the octagon: rings 2…10, one axis per dimension (clockwise from the top), today's scores filled, the first ones dashed
+function radar(size = 320) {
+  const c = size / 2, R = size / 2 - 58, n = DK.length;
+  const pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [c + Math.cos(a) * R * v / 10, c + Math.sin(a) * R * v / 10]; };
+  const poly = f => DK.map((k, i) => pt(i, f(k)).map(x => x.toFixed(1)).join(",")).join(" ");
+  const rings = [2, 4, 6, 8, 10].map(v => `<polygon points="${poly(() => v)}" class="ring${v === 10 ? " out" : ""}"/>`).join("");
+  const axes = DK.map((k, i) => { const [x, y] = pt(i, 10); return `<line x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ax"/>`; }).join("");
+  const any = DK.some(k => S.scores[k].length), moved = DK.some(k => S.scores[k].length > 1);
+  const labels = DK.map((k, i) => { const [x, y] = pt(i, 13.2), v = last(k);
+    return `<g class="lab" data-dim="${k}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="27" fill="transparent"/>
+      <text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" style="fill:${cv(k)}">${DIMS[k][0].split(" ")[0]}</text>
+      <text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" class="v">${v ? fa(v) : "–"}</text></g>`; }).join("");
+  const dots = DK.map((k, i) => { const v = last(k); if (!v) return ""; const [x, y] = pt(i, v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${cv(k)}"/>`; }).join("");
+  return `<svg class="radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="نمودار هشت بُعد">${rings}${axes}
+    ${moved ? `<polygon points="${poly(first)}" class="start"/>` : ""}
+    ${any ? `<polygon points="${poly(last)}" class="now"/>` : ""}${dots}${labels}</svg>
+    ${moved ? `<div class="legend"><span><i class="now"></i>الان</span><span><i class="start"></i>شروع</span></div>` : ""}
+    ${any ? "" : `<p class="hint">روی هر بُعد بزن و به خودت از ۱ تا ۱۰ نمره بده؛ این نقطه‌ی شروع مسیرت می‌شود.</p>`}`;
+}
+
+function dims() {
+  const avg = DK.filter(k => last(k)).map(last);
+  return `<h2>هشت بُعد <small>${avg.length ? "میانگین " + fa(avg.reduce((a, b) => a + b, 0) / avg.length) : "هنوز نمره‌ای نیست"}</small></h2>
+  <section class="card">${radar()}</section>
+  <div class="dlist">${DK.map(k => { const L = S.scores[k], v = last(k), d = L.length > 1 ? v - L[L.length - 2][1] : 0;
+    return `<button class="drow" data-dim="${k}" style="--c:${cv(k)}"><i class="dot"></i><span class="t"><b>${DIMS[k][0]}</b><small>${DIMS[k][2]}</small></span>
+      <span class="sc num">${v ? fa(v) : "–"}${d ? `<em class="${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"}${fa(Math.abs(d))}</em>` : ""}</span></button>`; }).join("")}</div>`;
+}
+
+// one dimension: today's score, its path over time, what happened in it, its quests and goals
+function dimPage(k) {
+  const [name, , about] = DIMS[k], L = S.scores[k], v = last(k), mine = L.length && L[L.length - 1][0] === today();
+  const N = S.notes[k].slice().reverse();
+  const Q = S.quests.filter(q => q.s === k), G = S.goals.filter(g => g.s === k);
+  return `<button class="back" data-act="back">→ همه‌ی بُعدها</button>
+  <section class="card dhead" style="--c:${cv(k)}"><div class="top"><div><div class="name">${name}</div><div class="hi">${about}</div></div><div class="big num">${v ? fa(v) : "–"}<small>/۱۰</small></div></div>
+    <div class="chips"><span class="chip">امتیاز این بُعد <b>${fa(S.stats[k])}</b></span><span class="chip">ثبت‌ها <b>${fa(L.length)}</b></span>${L.length > 1 ? `<span class="chip">از شروع <b>${(v - first(k) >= 0 ? "+" : "−") + fa(Math.abs(v - first(k)))}</b></span>` : ""}</div></section>
+
+  <h2>نمره‌ی امروز <small>${mine ? "ثبت شده؛ دوباره بزنی عوض می‌شود" : "امروز چند می‌دهی؟"}</small></h2>
+  <section class="card" style="--c:${cv(k)}"><div class="score">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-score="${n}" class="${mine && v === n ? "on" : ""}">${fa(n)}</button>`).join("")}</div></section>
+
+  <h2>مسیر <small>${L.length ? "از " + faDay(L[0][0]) : ""}</small></h2>
+  <section class="card">${line(k)}</section>
+
+  <h2>ثبت‌ها <small>هر چه در این بُعد اتفاق افتاد</small></h2>
+  <form class="addnote" data-k="${k}"><input name="t" placeholder="مثلاً: ۷ ساعت خوابیدم" autocomplete="off"><button class="btn">ثبت</button></form>
+  <div class="notes">${N.slice(0, 30).map(n => `<div class="note"><span class="d num">${faDay(n.day)}</span><span class="t">${esc(n.t)}</span><button class="x" data-del="${n.id}" data-k="${k}" aria-label="پاک کردن">×</button></div>`).join("") || `<div class="empty">هنوز چیزی ثبت نشده.</div>`}</div>
+
+  <h2>مأموریت‌های این بُعد</h2>
+  ${Q.length ? `<div class="quests">${Q.map(questRow).join("")}</div>` : `<div class="empty">مأموریتی برای ${name} نداری.</div>`}
+  <button class="add" data-act="newq" data-k="${k}">+ مأموریت ${name}</button>
+  ${G.length ? `<h2>اهداف این بُعد</h2>` + G.map(goalCard(false)).join("") : ""}`;
+}
+
+// the path of one dimension's scores (1–10) by date
+function line(k) {
+  const L = S.scores[k];
+  if (!L.length) return `<div class="empty">اولین نمره را بده تا مسیر شروع شود.</div>`;
+  const W = 340, H = 150, px = 26, py = 14, t0 = new Date(L[0][0]).getTime(), t1 = new Date(L[L.length - 1][0]).getTime(), span = Math.max(1, t1 - t0);
+  const X = d => L.length === 1 ? W / 2 : px + 8 + (new Date(d).getTime() - t0) / span * (W - 2 * px - 8); // oldest on the left
+  const Y = v => H - py - (v - 1) / 9 * (H - 2 * py);
+  const grid = [1, 5, 10].map(v => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${px - 6}" y="${Y(v) + 4}" class="gl" text-anchor="end">${fa(v)}</text>`).join("");
+  const pts = L.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  return `<svg class="line" viewBox="0 0 ${W} ${H + 16}" style="--c:${cv(k)}">${grid}<polyline points="${pts}"/>${L.map(([d, v]) => `<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.5"/>`).join("")}
+    <text x="${px}" y="${H + 12}" class="gl" text-anchor="start">${faDay(L[0][0])}</text>${L.length > 1 ? `<text x="${W - px}" y="${H + 12}" class="gl" text-anchor="end">${faDay(L[L.length - 1][0])}</text>` : ""}</svg>`;
+}
+
+function questRow(q) {
+  const d = S.done.includes(q.id);
+  return `<div class="q${d ? " done" : ""}" data-q="${q.id}" style="--c:${cv(q.s)}">
+    <span class="box">${d ? "✓" : ""}</span><span class="t"><b>${esc(q.t)}</b><small><span class="tag"></span>${DIMS[q.s][0]}</small></span><span class="xp num">${fa(q.xp)}+</span></div>`;
 }
 function quests() {
   const pen = S.missed ? `<div class="card penalty">دیروز ${fa(S.missed)} مأموریت ماند. جریمه: امروز همه را تمام کن تا زنجیره دوباره شروع شود.</div>` : "";
   return `${pen}<h2>مأموریت‌های امروز <small>هر روز تکرار می‌شوند</small></h2>
-  <div class="quests">${S.quests.map(q => { const d = S.done.includes(q.id); return `<div class="q${d ? " done" : ""}" data-q="${q.id}" style="--c:var(${STATS[q.s][1]})">
-    <span class="box">${d ? "✓" : ""}</span><span class="t"><b>${esc(q.t)}</b><small><span class="tag"></span>${STATS[q.s][0]}</small></span><span class="xp num">${fa(q.xp)}+</span></div>`; }).join("") || `<div class="empty">هنوز مأموریتی نداری.</div>`}</div>
+  <div class="quests">${S.quests.map(questRow).join("") || `<div class="empty">هنوز مأموریتی نداری.</div>`}</div>
   <button class="add" data-act="newq">+ مأموریت تازه</button>
   ${S.quests.length && S.done.length === S.quests.length ? `<div class="dayend">همه‌ی مأموریت‌های امروز انجام شد.</div>` : ""}`;
 }
-function goals(all) {
-  const G = all ? S.goals : S.goals.filter(g => g.steps.some(s => !s.ok)).slice(0, 2);
-  return `<h2>اهداف ${all ? "" : "<small>در جریان</small>"}</h2>
-  ${G.map(g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:var(${STATS[g.s][1]})">
-    <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${STATS[g.s][0]}${g.when ? " · تا " + esc(g.when) : ""}</div></div><span class="pct num">${fa(p)}٪</span></div>
+const goalCard = all => g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:${cv(g.s)}">
+    <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.when ? " · تا " + esc(g.when) : ""}</div></div><span class="pct num">${fa(p)}٪</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
     <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}</span></li>`).join("")}</ul>
     ${all ? `<form class="addstep" data-g="${g.id}"><input name="t" placeholder="قدم تازه…" autocomplete="off"><button class="btn ghost">افزودن</button></form>` : ""}
-  </section>`; }).join("") || `<div class="empty">${all ? "هدف بزرگت را بنویس و به قدم‌های کوچک بشکن." : "هدفی در جریان نیست."}</div>`}
+  </section>`; };
+function goals(all) {
+  const G = all ? S.goals : S.goals.filter(g => g.steps.some(s => !s.ok)).slice(0, 2);
+  if (!all && !G.length) return "";
+  return `<h2>اهداف ${all ? "" : "<small>در جریان</small>"}</h2>
+  ${G.map(goalCard(all)).join("") || `<div class="empty">هدف بزرگت را بنویس و به قدم‌های کوچک بشکن.</div>`}
   ${all ? `<button class="add" data-act="newg">+ هدف تازه</button>` : ""}`;
 }
 function me() {
-  const L = S.log.slice(0, 14);
-  return `${hero()}<h2>ویژگی‌ها</h2>${stats()}
-  <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(new Date(d.day))}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
+  const L = S.log.slice(0, 14), top = Math.max(10, ...Object.values(S.stats));
+  return `${hero()}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
+  <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
+  <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
   <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 function render() {
   rollDay();
-  $("#app").innerHTML = tab === "today" ? hero() + `<h2>ویژگی‌ها</h2>` + stats() + quests() + goals(false) : tab === "goals" ? goals(true) : me();
+  $("#app").innerHTML = tab === "today" ? hero() + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
+    : tab === "dims" ? (dim ? dimPage(dim) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 
 // ---------------- sheets (add a quest / a goal) ----------------
-function sheet(html, onOk) {
+function sheet(html, k0, onOk) {
   const el = $("#sheet"); el.innerHTML = `<form class="in">${html}<div class="row"><button class="btn">ثبت</button><button type="button" class="btn ghost" data-x>انصراف</button></div></form>`; el.hidden = false;
-  let st = "body";
-  el.querySelectorAll(".seg button").forEach(b => b.onclick = () => { st = b.dataset.s; el.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b)); });
+  let st = k0 || "body";
+  el.querySelectorAll(".seg button").forEach(b => { b.classList.toggle("on", b.dataset.s === st); b.onclick = () => { st = b.dataset.s; el.querySelectorAll(".seg button").forEach(x => x.classList.toggle("on", x === b)); }; });
   el.querySelector("[data-x]").onclick = () => el.hidden = true;
   el.onclick = e => { if (e.target === el) el.hidden = true; };
   el.querySelector("form").onsubmit = e => { e.preventDefault(); const f = new FormData(e.target); if (onOk(f, st) !== false) { el.hidden = true; save(); render(); } };
   el.querySelector("input").focus();
 }
-const seg = `<label>ویژگی</label><div class="seg">${Object.entries(STATS).map(([k, [n, c]], i) => `<button type="button" data-s="${k}" class="${i ? "" : "on"}" style="--c:var(${c})">${n}</button>`).join("")}</div>`;
+const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type="button" data-s="${k}" style="--c:${cv(k)}">${DIMS[k][0].split(" ")[0]}</button>`).join("")}</div>`;
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; render(); scrollTo(0, 0); return; }
+  const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
+  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; render(); scrollTo(0, 0); return; }
+  if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; render(); scrollTo(0, 0); return; }
+  if (t.dataset.score) { const L = S.scores[dim], v = +t.dataset.score, d = today();
+    if (L.length && L[L.length - 1][0] === d) L[L.length - 1][1] = v; else { L.push([d, v]); gain(10, null); }
+    save(); render(); toast(DIMS[dim][0] + ": " + fa(v) + " از ۱۰"); return; }
+  if (t.dataset.del) { const k = t.dataset.k; S.notes[k] = S.notes[k].filter(n => n.id !== t.dataset.del); save(); render(); return; }
   if (t.dataset.q) { const id = t.dataset.q, q = S.quests.find(x => x.id === id), i = S.done.indexOf(id);
-    if (i < 0) { S.done.push(id); gain(q.xp, q.s); if (S.done.length === S.quests.length) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, null); S.stats[q.s] = Math.max(0, S.stats[q.s] - Math.max(1, Math.round(q.xp / 10))); }
+    if (i < 0) { S.done.push(id); gain(q.xp, q.s); if (S.done.length === S.quests.length) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
     save(); render(); return; }
-  if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; gain(s.ok ? 25 : -25, s.ok ? g.s : null);
+  if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; gain(s.ok ? 25 : -25, g.s);
     if (s.ok && g.steps.every(x => x.ok)) { gain(100, g.s); toast("هدف کامل شد: ۱۰۰+ امتیاز"); } save(); render(); return; }
   const a = t.dataset.act;
-  if (a === "newq") sheet(`<h3>مأموریت روزانه‌ی تازه</h3><label>چه کاری؟</label><input name="t" required autocomplete="off">${seg}<label>امتیاز</label><input name="xp" type="number" inputmode="numeric" value="20" min="5" max="200">`,
+  if (a === "back") { dim = null; render(); scrollTo(0, 0); }
+  if (a === "newq") sheet(`<h3>مأموریت روزانه‌ی تازه</h3><label>چه کاری؟</label><input name="t" required autocomplete="off">${seg}<label>امتیاز</label><input name="xp" type="number" inputmode="numeric" value="20" min="5" max="200">`, t.dataset.k,
     (f, s) => { S.quests.push({ id: uid(), t: f.get("t").trim(), s, xp: Math.max(5, Math.min(200, +f.get("xp") || 20)) }); });
-  if (a === "newg") sheet(`<h3>هدف تازه</h3><label>هدف</label><input name="t" required autocomplete="off">${seg}<label>تا کی؟ (اختیاری)</label><input name="when" placeholder="مثلاً پایان ۱۴۰۵">`,
+  if (a === "newg") sheet(`<h3>هدف تازه</h3><label>هدف</label><input name="t" required autocomplete="off">${seg}<label>تا کی؟ (اختیاری)</label><input name="when" placeholder="مثلاً پایان ۱۴۰۵">`, null,
     (f, s) => { S.goals.push({ id: uid(), t: f.get("t").trim(), s, when: f.get("when").trim(), steps: [] }); });
   if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { S = fresh(); save(); render(); }
 });
-document.addEventListener("submit", e => { const f = e.target.closest(".addstep"); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return;
-  S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false }); save(); render(); });
+document.addEventListener("submit", e => {
+  const f = e.target.closest(".addstep,.addnote"); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return;
+  if (f.classList.contains("addnote")) { S.notes[f.dataset.k].push({ id: uid(), day: today(), t: v }); gain(5, f.dataset.k); }
+  else S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false });
+  save(); render();
+});
 document.addEventListener("change", e => { if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
