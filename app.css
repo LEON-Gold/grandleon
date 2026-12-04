@@ -273,3 +273,9 @@ svg.line circle.me { fill: #7cc4ff; }
 .sys .review { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); } .sys .review small { color: var(--accent); font-size: 12px; }
 .sys .review p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.9; }
 .sq .tm { display: inline-block; direction: ltr; unicode-bidi: isolate; margin-left: 8px; padding: 0 6px; border-radius: 6px; background: rgba(242,181,68,.12); }
+
+/* sync (sync.js) */
+.synccard { margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.synccard .lv { margin-top: 0; color: var(--text); }
+#syncdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); margin-left: 6px; vertical-align: middle; }
+#syncdot[data-s=ok] { background: var(--good); } #syncdot[data-s=busy] { background: var(--accent); } #syncdot[data-s=err] { background: var(--bad); }

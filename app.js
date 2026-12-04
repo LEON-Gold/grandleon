@@ -9,6 +9,7 @@ import { partsModule } from "./parts.js";
 import { dimScore, snapshot, histAt, histFirst } from "./score.js";
 import { systemModule, TARGET } from "./system.js";
 import { coachModule } from "./coach.js";
+import { syncModule } from "./sync.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -61,7 +62,9 @@ function load() {
   for (const f of ["stats", "scores", "notes"]) { s[f] = s[f] || {}; for (const k of DK) if (s[f][k] === undefined) s[f][k] = f === "stats" ? 0 : []; }
   return s;
 }
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+// every save marks the time of a real change and asks sync to push it (sync.js)
+let lastJ = "";
+const save = () => { const { mt, ...r } = S, j = JSON.stringify(r); if (j !== lastJ) { if (lastJ) S.mt = Date.now(); lastJ = j; if (typeof sync !== "undefined") sync.soon(); } localStorage.setItem(KEY, JSON.stringify(S)); };
 const last = k => { const L = S.scores[k]; return L.length ? L[L.length - 1][1] : 0; };
 const first = k => { const L = S.scores[k]; return L.length ? L[0][1] : 0; };
 // the computed score (score.js): 60% the last 30 days' data, 40% the self score
@@ -217,7 +220,14 @@ function me() {
   return `${hero()}${sys.best(DIMS, cv)}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+}
+
+function syncCard() {
+  const st = sync.status(), when = st.at ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(new Date(st.at)) : "";
+  return `<div class="synccard"><div class="lv"><span><i id="syncdot" data-s="${st.state}"></i> همگام‌سازی دستگاه‌ها</span><b>${st.on ? (st.state === "err" ? "خطا" : "روشن") : "خاموش"}</b></div>
+    ${st.on ? `<small class="hint">${st.err ? esc(st.err) : when ? "آخرین همگام‌سازی " + when : "در حال همگام‌سازی…"}</small><div class="two"><button class="add" data-act="syncnow">الان همگام کن</button><button class="add" data-act="syncoff">قطع در این دستگاه</button></div>`
+      : `<button class="add" data-act="syncon">وصل کردن این دستگاه</button>`}</div>`;
 }
 
 // «بدن» has its own parts (body.js); the other dimensions get theirs the same way, one by one
@@ -241,6 +251,12 @@ const sys = systemModule({
 const coach = coachModule({
   get S() { return S; }, get sys() { return sys; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
+});
+
+// sync between devices through the private data repo (sync.js)
+const sync = syncModule({
+  get S() { return S; },
+  replace: x => { S = x; const { mt, ...r } = S; lastJ = JSON.stringify(r); localStorage.setItem(KEY, JSON.stringify(S)); render(); },
 });
 
 function render() {
@@ -291,6 +307,10 @@ document.addEventListener("click", e => {
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
+  if (a === "syncon") sheet(`<h3>وصل کردن این دستگاه</h3><p class="hint">کلید گیت‌هاب مخزن «grandleon-data» را اینجا بگذار. کلید فقط روی همین دستگاه می‌ماند. اولین دستگاهی که وصل می‌شود اطلاعاتش را می‌فرستد؛ بقیه همان را می‌گیرند.</p><input name="t" dir="ltr" autocomplete="off" placeholder="github_pat_…">`, null, f => {
+    sync.connect(f.get("t")).then(e => { toast(e || "این دستگاه وصل شد"); render(); }); });
+  if (a === "syncnow") sync.run().then(() => { render(); toast(sync.status().err || "همگام شد"); });
+  if (a === "syncoff" && confirm("همگام‌سازی در این دستگاه قطع شود؟ اطلاعات روی دستگاه می‌ماند.")) { sync.disconnect(); render(); }
   if (a === "backup") { const code = "GL1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
     navigator.clipboard.writeText(code).then(() => toast("کد پشتیبان کپی شد؛ جایی امن نگهش دار"), () => sheet(`<h3>کد پشتیبان</h3><textarea rows="8" readonly>${code}</textarea>`, null, () => {})); }
   if (a === "restore") sheet(`<h3>وارد کردن کد پشتیبان</h3><p class="hint">همه‌ی داده‌های این دستگاه با کد عوض می‌شود.</p><textarea name="c" rows="6" dir="ltr"></textarea>`, null, f => {
@@ -328,4 +348,4 @@ function hashSeed() {
   if (!location.hash.startsWith("#seed=")) return null;
   try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
-seed();
+seed().then(() => sync.start());
