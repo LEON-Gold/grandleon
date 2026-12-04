@@ -35,8 +35,9 @@ export function syncModule(ctx) {
   function merge(a, b, newer) {
     if (Array.isArray(a) && Array.isArray(b)) {
       if (a.every(x => x && typeof x === "object" && x.id) && b.every(x => x && typeof x === "object" && x.id)) {
-        const out = a.map(x => { const y = b.find(z => z.id === x.id); return y ? merge(x, y, newer) : x; });
-        for (const y of b) if (!a.some(x => x.id === y.id)) out.push(y);
+        const same = (x, y) => x.id === y.id || (!!(x.t || x.name) && (x.t || x.name) === (y.t || y.name)); // the same item made on two devices
+        const out = a.map(x => { const y = b.find(z => same(x, z)); return y ? { ...merge(x, y, newer), id: x.id } : x; });
+        for (const y of b) if (!a.some(x => same(x, y))) out.push(y);
         return out;
       }
       return newer === "b" ? b : a;
@@ -57,7 +58,7 @@ export function syncModule(ctx) {
         const { doc, sha: s2 } = await pull(); sha = s2;
         const L = ctx.S, mine = strip(L) !== base(), theirs = doc && strip(doc) !== base();
         if (!doc) { if (await push(L)) { setBase(L); break; } continue; }
-        if (!base()) { ctx.replace(doc); setBase(doc); break; } // a device joining: the shared copy wins
+        if (!base()) { ctx.replace(doc); setBase(doc); break; } // a device joining takes the shared copy (owner wiped everything 2026-12-05; old copies must not come back)
         if (theirs && !mine) { ctx.replace(doc); setBase(doc); break; }
         if (!theirs && !mine) break;
         const next = theirs ? merge(L, doc, (doc.mt || 0) > (L.mt || 0) ? "b" : "a") : L;
