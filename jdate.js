@@ -27,13 +27,22 @@ export const faDay = s => { const [, m, d] = g2j(s); return fa(d) + " " + MONTHS
 export const faFull = s => { const [y, m, d] = g2j(s); return fa(d) + " " + MONTHS[m - 1] + " " + fa(y); };
 export const weekday = s => new Intl.DateTimeFormat("fa-IR", { weekday: "long" }).format(new Date(s + "T12:00"));
 
-// a شمسی date picker: three selects named <name>_d/_m/_y; read it back with readJ(form, name)
+// a شمسی date picker: three selects named <name>_d/_m/_y; read it back with readJ(form, name).
+// Each day carries its weekday («۱۴ · شنبه», owner 2026-12-05); jRelabel() redoes them when the month or year changes.
+const WD = s => new Intl.DateTimeFormat("fa-IR", { weekday: "long" }).format(new Date(s + "T12:00"));
+const mLen = (y, m) => m <= 6 ? 31 : m <= 11 ? 30 : g2j(j2g(y, 12, 30))[1] === 12 ? 30 : 29; // اسفند: 30 only in a leap year
+const dayLabel = (y, m, d) => fa(d) + " · " + WD(j2g(y, m, d));
 export function jPicker(name, s) {
-  const [y, m, d] = g2j(s || today()), Y = g2j(today())[0];
-  const opt = (v, t, on) => `<option value="${v}"${on ? " selected" : ""}>${t}</option>`;
-  return `<div class="jpick"><select name="${name}_d">${Array.from({ length: 31 }, (_, i) => opt(i + 1, fa(i + 1), i + 1 === d)).join("")}</select>
-    <select name="${name}_m">${MONTHS.map((t, i) => opt(i + 1, t, i + 1 === m)).join("")}</select>
-    <select name="${name}_y">${[Y - 1, Y, Y + 1, Y + 2].map(v => opt(v, fa(v), v === y)).join("")}</select></div>`;
+  const [y, m, d] = g2j(s || today()), Y = g2j(today())[0], n = mLen(y, m);
+  const opt = (v, t, on, off) => `<option value="${v}"${on ? " selected" : ""}${off ? " disabled" : ""}>${t}</option>`;
+  return `<div class="jpick"><select name="${name}_d" aria-label="روز">${Array.from({ length: 31 }, (_, i) => opt(i + 1, i < n ? dayLabel(y, m, i + 1) : fa(i + 1), i + 1 === d, i >= n)).join("")}</select>
+    <select name="${name}_m" aria-label="ماه">${MONTHS.map((t, i) => opt(i + 1, t, i + 1 === m)).join("")}</select>
+    <select name="${name}_y" aria-label="سال">${[Y - 1, Y, Y + 1, Y + 2].map(v => opt(v, fa(v), v === y)).join("")}</select></div>`;
+}
+export function jRelabel(box) {
+  const [ds, ms, ys] = box.querySelectorAll("select"), y = +ys.value, m = +ms.value, n = mLen(y, m);
+  if (+ds.value > n) ds.value = String(n);
+  [...ds.options].forEach((o, i) => { o.disabled = i >= n; o.textContent = i < n ? dayLabel(y, m, i + 1) : fa(i + 1); });
 }
 export function readJ(f, name) {
   const g = k => +(f.get ? f.get(name + "_" + k) : f.querySelector(`[name=${name}_${k}]`).value);

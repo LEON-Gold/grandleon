@@ -81,7 +81,7 @@ function rate(p, d) {
 function quests(S, k) {
   let done = 0, of = 0;
   for (const [d, v] of Object.entries(S.qhist || {})) if (d >= from0() && v[k]) { done += v[k][0]; of += v[k][1]; }
-  const Q = S.quests.filter(q => q.s === k); if (Q.length) { done += Q.filter(q => S.done.includes(q.id)).length; of += Q.length; }
+  const Q = S.quests.filter(q => q.s === k && (!q.date || q.date === today())); if (Q.length) { done += Q.filter(q => S.done.includes(q.id)).length; of += Q.length; }
   // today is still open: count it only once something is ticked, so the morning does not drag the score down
   if (Q.length && !Q.some(q => S.done.includes(q.id))) of -= Q.length;
   return of > 0 ? done / of : null;

@@ -32,7 +32,7 @@ export function overviewModule(ctx) {
   // today's items, both lists, weighted by XP
   function daily() {
     const y = ctx.sys.state(), s = S();
-    const it = [...y.q.map(q => ({ t: q.t, k: q.k, w: q.xp || 10, ok: !!q.done, pen: q.pen })), ...s.quests.map(q => ({ t: q.t, k: q.s, w: q.xp || 10, ok: s.done.includes(q.id) }))];
+    const it = [...y.q.map(q => ({ t: q.t, k: q.k, w: q.xp || 10, ok: !!q.done, pen: q.pen })), ...s.quests.filter(q => !q.date || q.date === today()).map(q => ({ t: q.t, k: q.s, w: q.xp || 10, ok: s.done.includes(q.id) }))];
     const tot = it.reduce((a, x) => a + x.w, 0);
     return { it, score: tot ? it.filter(x => x.ok).reduce((a, x) => a + x.w, 0) / tot * 100 : null, done: it.filter(x => x.ok).length };
   }

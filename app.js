@@ -11,8 +11,10 @@ import { systemModule, TARGET } from "./system.js";
 import { coachModule } from "./coach.js";
 import { syncModule } from "./sync.js";
 import { assessModule } from "./assess.js";
-import { faFull as faFullJ } from "./jdate.js";
+import { faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js";
+import { pushModule } from "./push.js";
 import { overviewModule } from "./overview.js";
+import { enter, pullToRefresh } from "./fx.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -38,6 +40,10 @@ const cv = k => `var(${DIMS[k][1]})`;
 
 // XP to go from level n to n+1 grows slowly: 100, 120, 140 …
 const need = lv => 100 + (lv - 1) * 20;
+// a task is either every day (no date) or for one day (date); either may have a time (HH:MM)
+const isToday = (q, d = today()) => !q.date || q.date === d;
+const todayQ = () => S.quests.filter(q => isToday(q)).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+const faTime = t => t ? t.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]) : "";
 const rankOf = lv => RANKS.filter(r => lv >= r[0]).pop()[1];
 
 function fresh() {
@@ -78,15 +84,16 @@ const weekAgo = k => { const d = new Date(); d.setDate(d.getDate() - 7); const h
 // a new day: yesterday's unfinished quests are counted; a day with every quest done keeps the streak
 function rollDay() {
   if (S.day === today()) return;
-  const left = S.quests.filter(q => !S.done.includes(q.id)).length;
+  const Q = S.quests.filter(q => isToday(q, S.day)), left = Q.filter(q => !S.done.includes(q.id)).length;
   const gap = Math.round((new Date(today()) - new Date(S.day)) / 864e5);
-  S.log.unshift({ day: S.day, done: S.done.length, of: S.quests.length });
+  S.log.unshift({ day: S.day, done: Q.filter(q => S.done.includes(q.id)).length, of: Q.length });
   S.log = S.log.slice(0, 60);
   S.qhist = S.qhist || {}; const qd = {};
-  for (const q of S.quests) { const v = qd[q.s] || (qd[q.s] = [0, 0]); v[1]++; if (S.done.includes(q.id)) v[0]++; }
+  for (const q of Q) { const v = qd[q.s] || (qd[q.s] = [0, 0]); v[1]++; if (S.done.includes(q.id)) v[0]++; }
   S.qhist[S.day] = qd; for (const x of Object.keys(S.qhist).sort().slice(0, -60)) delete S.qhist[x];
   S.streak = left === 0 && gap === 1 ? S.streak + 1 : 0;
-  S.missed = gap > 1 ? S.quests.length : left;
+  S.missed = gap > 1 ? S.quests.filter(q => !q.date).length : left;
+  S.quests = S.quests.filter(q => !q.date || q.date >= today()); // one-day tasks whose day has passed
   S.done = []; S.day = today(); save();
 }
 
@@ -99,7 +106,10 @@ function gain(xp, k) {
   if (up) toast("سطح " + fa(S.lv) + " · رتبه " + rankOf(S.lv));
 }
 
-let tab = "home", dim = null, sub = null, lastTab = "";
+let tab = "home", dim = null, sub = null, lastTab = "", lastTabName = "home";
+const ORDER = ["home", "today", "goals", "dims", "me"];
+// the page scrolls inside #scr (the window never moves, so the bottom bar stays put on the iPhone)
+const top = () => { const s = document.getElementById("scr"); if (s) s.scrollTop = 0; };
 const $ = q => document.querySelector(q);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -110,7 +120,7 @@ function hero() {
     <div class="top"><div><div class="hi">${faDate(new Date())}</div><div class="name">${esc(S.name)}</div></div><div class="rank">${rankOf(S.lv)}</div></div>
     <div class="lv"><span>سطح <b class="num">${fa(S.lv)}</b></span><span class="num">${fa(S.xp)} از ${fa(need(S.lv))} امتیاز</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
-    <div class="chips"><span class="chip">زنجیره <b>${fa(S.streak)}</b> روز</span><span class="chip">بهترین <b>${fa(Math.max(S.best, S.streak))}</b></span><span class="chip">امروز <b>${fa(S.done.length)}/${fa(S.quests.length)}</b></span></div>
+    <div class="chips"><span class="chip">زنجیره <b>${fa(S.streak)}</b> روز</span><span class="chip">بهترین <b>${fa(Math.max(S.best, S.streak))}</b></span><span class="chip">امروز <b>${fa(todayQ().filter(q => S.done.includes(q.id)).length)}/${fa(todayQ().length)}</b></span></div>
   </section>`;
 }
 
@@ -195,17 +205,29 @@ function breakdown(k, sc) {
 }
 
 function questRow(q) {
-  const d = S.done.includes(q.id);
-  return `<div class="q${d ? " done" : ""}" data-q="${q.id}" style="--c:${cv(q.s)}">
-    <span class="box">${d ? "✓" : ""}</span><span class="t"><b>${esc(q.t)}</b><small><span class="tag"></span>${DIMS[q.s][0]}</small></span><span class="xp num">${fa(q.xp)}+</span></div>`;
+  const d = S.done.includes(q.id) && isToday(q), when = [q.date && q.date !== today() ? wdJ(q.date) + " " + faDayJ(q.date) : q.date ? "فقط امروز" : "هر روز"].join("");
+  return `<div class="q${d ? " done" : ""}"${isToday(q) ? ` data-q="${q.id}"` : ""} style="--c:${cv(q.s)}">
+    <span class="box">${d ? "✓" : ""}</span><span class="t"><b>${q.time ? `<i class="qt num">${faTime(q.time)}</i>` : ""}${esc(q.t)}</b><small><span class="tag"></span>${DIMS[q.s][0]} · ${when}</small></span><span class="xp num">${fa(q.xp)}+</span>
+    <button class="qe" data-qe="${q.id}" aria-label="ویرایش">⋯</button></div>`;
 }
 function quests() {
   const pen = S.missed ? `<div class="card penalty">دیروز ${fa(S.missed)} مأموریت ماند. جریمه: امروز همه را تمام کن تا زنجیره دوباره شروع شود.</div>` : "";
-  return `${pen}<h2>مأموریت‌های من <small>هر روز تکرار می‌شوند</small></h2>
-  <div class="quests">${S.quests.map(questRow).join("") || `<div class="empty">هنوز مأموریتی نداری.</div>`}</div>
-  <button class="add" data-act="newq">+ مأموریت تازه</button>
-  ${S.quests.length && S.done.length === S.quests.length ? `<div class="dayend">همه‌ی مأموریت‌های امروز انجام شد.</div>` : ""}`;
+  const T = todayQ(), U = S.quests.filter(q => q.date && q.date > today()).sort((a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99")));
+  return `${pen}<h2>کارهای من <small>امروز</small></h2>
+  <div class="quests">${T.map(questRow).join("") || `<div class="empty">برای امروز کاری نداری.</div>`}</div>
+  <button class="add" data-act="newq">+ کار تازه</button>
+  ${T.length && T.every(q => S.done.includes(q.id)) ? `<div class="dayend">همه‌ی کارهای امروز انجام شد.</div>` : ""}
+  ${U.length ? `<h2>کارهای آینده <small>${fa(U.length)} کار</small></h2><div class="quests">${U.map(questRow).join("")}</div>` : ""}`;
 }
+// the add / edit sheet of a task: what, which dimension, every day or one day, time, points
+const qForm = q => `<h3>${q ? "ویرایش کار" : "کار تازه"}</h3><label>چه کاری؟</label><input name="t" required autocomplete="off" value="${q ? esc(q.t) : ""}">${seg}
+  <label>کِی؟</label><div class="seg rep"><label><input type="radio" name="rep" value="d"${q && q.date ? "" : " checked"}><span>هر روز</span></label><label><input type="radio" name="rep" value="o"${q && q.date ? " checked" : ""}><span>یک روز مشخص</span></label></div>
+  <div class="qdate"${q && q.date ? "" : " hidden"}><label>تاریخ</label>${jPicker("qd", q && q.date || today())}</div>
+  <label>ساعت <small>(اختیاری؛ یادآور همین ساعت روی گوشی می‌آید)</small></label><input name="tm" type="time" value="${q && q.time || ""}">
+  <label>امتیاز</label><input name="xp" type="number" inputmode="numeric" value="${q ? q.xp : 20}" min="5" max="200">
+  ${q ? `<button type="button" class="add danger" data-qdel="${q.id}">حذف این کار</button>` : ""}`;
+const qRead = (f, s, q) => Object.assign(q, { t: f.get("t").trim(), s, xp: Math.max(5, Math.min(200, +f.get("xp") || 20)),
+  date: f.get("rep") === "o" ? readJ(f, "qd") : "", time: /^\d{2}:\d{2}$/.test(f.get("tm") || "") ? f.get("tm") : "" });
 const goalCard = all => g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:${cv(g.s)}">
     <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.when ? " · تا " + esc(g.when) : ""}</div></div><span class="pct num">${fa(p)}٪</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
@@ -224,7 +246,7 @@ function me() {
   return `${hero()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
@@ -245,7 +267,7 @@ function syncCard() {
 const body = bodyModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
-  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); },
+  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); top(); },
 });
 // the parts of every dimension (parts.js)
 const parts = partsModule({
@@ -256,7 +278,7 @@ const parts = partsModule({
 // «سیستم»: quests made from the data every day (system.js)
 const sys = systemModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
-  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); }, coach: () => coach,
+  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); top(); }, coach: () => coach,
 });
 // the coach in the owner's Claude app (coach.js)
 const coach = coachModule({
@@ -268,7 +290,7 @@ const coach = coachModule({
 let assessOn = false;
 const assess = assessModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), faFull: d => faFullJ(d),
-  close: () => { assessOn = false; render(); scrollTo(0, 0); },
+  close: () => { assessOn = false; render(); top(); },
 });
 
 // «خانه»: the Overview dashboard (overview.js)
@@ -276,6 +298,9 @@ const ov = overviewModule({
   get S() { return S; }, get sys() { return sys; }, fa, esc, cv, DIMS, faDate, faDay, rank: rankOf, toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
+
+// phone reminders through the Leon server (push.js)
+const push = pushModule({ get S() { return S; }, get sys() { return sys; }, save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
 
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
@@ -285,10 +310,14 @@ const sync = syncModule({
 
 function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
+  if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
     : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
-  const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view; const m = $("#app"); m.classList.remove("enter"); void m.offsetWidth; m.classList.add("enter"); }
+  const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
+    const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
+    enter($("#app"), dir); }
+  push.soon();
 }
 
 // ---------------- sheets (add a quest / a goal) ----------------
@@ -304,38 +333,42 @@ function sheet(html, k0, onOk) {
 const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type="button" data-s="${k}" style="--c:${cv(k)}">${DIMS[k][0].split(" ")[0]}</button>`).join("")}</div>`;
 
 document.addEventListener("click", e => {
+  const qe = e.target.closest("[data-qe]");
+  if (qe) { const q = S.quests.find(x => x.id === qe.dataset.qe); if (q) sheet(qForm(q), q.s, (f, s) => { qRead(f, s, q); }); return; }
+  const qd = e.target.closest("[data-qdel]");
+  if (qd) { if (confirm("این کار حذف شود؟")) { S.quests = S.quests.filter(x => x.id !== qd.dataset.qdel); S.done = S.done.filter(x => x !== qd.dataset.qdel); $("#sheet").hidden = true; save(); render(); } return; }
+  if (push.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;
   const g = e.target.closest("[data-sub],[data-act=back-dim]");
-  if (g) { sub = g.dataset.sub || null; render(); scrollTo(0, 0); return; }
+  if (g) { sub = g.dataset.sub || null; render(); top(); return; }
   const pp = e.target.closest("[data-p]");
   if (pp && parts.click(pp)) return;
   const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
   if (b && body.click(b)) return;
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; assessOn = false; render(); scrollTo(0, 0); return; }
-  if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; sub = null; render(); scrollTo(0, 0); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; assessOn = false; render(); top(); return; }
+  if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; sub = null; render(); top(); return; }
   if (t.dataset.score) { const L = S.scores[dim], v = +t.dataset.score, d = today();
     if (L.length && L[L.length - 1][0] === d) L[L.length - 1][1] = v; else { L.push([d, v]); gain(10, null); }
     save(); render(); toast(DIMS[dim][0] + ": " + fa(v) + " از ۱۰"); return; }
   if (t.dataset.del) { const k = t.dataset.k; S.notes[k] = S.notes[k].filter(n => n.id !== t.dataset.del); save(); render(); return; }
   if (t.dataset.q) { const id = t.dataset.q, q = S.quests.find(x => x.id === id), i = S.done.indexOf(id);
-    if (i < 0) { S.done.push(id); gain(q.xp, q.s); if (S.done.length === S.quests.length) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
+    if (i < 0) { S.done.push(id); gain(q.xp, q.s); if (todayQ().every(x => S.done.includes(x.id))) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
     save(); render(); return; }
   if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; gain(s.ok ? 25 : -25, g.s);
     if (s.ok && g.steps.every(x => x.ok)) { gain(100, g.s); toast("هدف کامل شد: ۱۰۰+ امتیاز"); } save(); render(); return; }
   const a = t.dataset.act;
-  if (a === "back") { dim = null; render(); scrollTo(0, 0); }
-  if (a === "newq") sheet(`<h3>مأموریت روزانه‌ی تازه</h3><label>چه کاری؟</label><input name="t" required autocomplete="off">${seg}<label>امتیاز</label><input name="xp" type="number" inputmode="numeric" value="20" min="5" max="200">`, t.dataset.k,
-    (f, s) => { S.quests.push({ id: uid(), t: f.get("t").trim(), s, xp: Math.max(5, Math.min(200, +f.get("xp") || 20)) }); });
+  if (a === "back") { dim = null; render(); top(); }
+  if (a === "newq") sheet(qForm(null), t.dataset.k, (f, s) => { S.quests.push(qRead(f, s, { id: uid() })); });
   if (a === "newg") sheet(`<h3>هدف تازه</h3><label>هدف</label><input name="t" required autocomplete="off">${seg}<label>تا کی؟ (اختیاری)</label><input name="when" placeholder="مثلاً پایان ۱۴۰۵">`, null,
     (f, s) => { S.goals.push({ id: uid(), t: f.get("t").trim(), s, when: f.get("when").trim(), steps: [] }); });
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
   if (a === "catw") ov.weights();
-  if (a === "assess") { assessOn = true; assess.start(0); render(); scrollTo(0, 0); }
-  if (a === "assessres") { assessOn = true; assess.showResult(); render(); scrollTo(0, 0); }
+  if (a === "assess") { assessOn = true; assess.start(0); render(); top(); }
+  if (a === "assessres") { assessOn = true; assess.showResult(); render(); top(); }
   if (a === "syncon") sheet(`<h3>وصل کردن این دستگاه</h3><p class="hint">کلید گیت‌هاب مخزن «grandleon-data» را اینجا بگذار. کلید فقط روی همین دستگاه می‌ماند. اولین دستگاهی که وصل می‌شود اطلاعاتش را می‌فرستد؛ بقیه همان را می‌گیرند.</p><input name="t" dir="ltr" autocomplete="off" placeholder="github_pat_…">`, null, f => {
     sync.connect(f.get("t")).then(e => { toast(e || "این دستگاه وصل شد"); render(); }); });
   if (a === "syncnow") sync.run().then(() => { render(); toast(sync.status().err || "همگام شد"); });
@@ -344,7 +377,7 @@ document.addEventListener("click", e => {
     navigator.clipboard.writeText(code).then(() => toast("کد پشتیبان کپی شد؛ جایی امن نگهش دار"), () => sheet(`<h3>کد پشتیبان</h3><textarea rows="8" readonly>${code}</textarea>`, null, () => {})); }
   if (a === "restore") sheet(`<h3>وارد کردن کد پشتیبان</h3><p class="hint">همه‌ی داده‌های این دستگاه با کد عوض می‌شود.</p><textarea name="c" rows="6" dir="ltr"></textarea>`, null, f => {
     try { const v = String(f.get("c") || "").trim().replace(/^GL1:/, ""); const x = JSON.parse(decodeURIComponent(escape(atob(v)))); if (!x || !x.parts && !x.quests) throw 0; S = x; save(); toast("داده‌ها وارد شد"); } catch { toast("کد درست نیست"); return false; } });
-  if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { S = fresh(); save(); render(); }
+  if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { const k = S.pushKey; S = fresh(); if (k) S.pushKey = k; save(); render(); }
 });
 document.addEventListener("submit", e => {
   if (e.target.dataset.pf) { e.preventDefault(); parts.submit(e.target); return; }
@@ -355,7 +388,11 @@ document.addEventListener("submit", e => {
   save(); render();
 });
 document.addEventListener("input", e => { if (assess.input(e)) return; parts.input(e); });
-document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
+document.addEventListener("change", e => {
+  const jp = e.target.closest(".jpick"); if (jp && !/_d$/.test(e.target.name)) jRelabel(jp);
+  if (e.target.name === "rep") { const b = e.target.form.querySelector(".qdate"); if (b) b.hidden = e.target.value !== "o"; }
+  if (push.change(e)) return;
+  body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
 
 // a one-time import of data the owner gave in chat (app/start.json, not in git): items are added once, by title
@@ -378,3 +415,4 @@ function hashSeed() {
   try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
 seed().then(() => sync.start());
+pullToRefresh($("#scr"), $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });
