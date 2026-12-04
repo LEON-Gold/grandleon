@@ -8,6 +8,7 @@ import { bodyModule, blank as bodyBlank } from "./body.js";
 import { partsModule } from "./parts.js";
 import { dimScore, snapshot, histAt, histFirst } from "./score.js";
 import { systemModule, TARGET } from "./system.js";
+import { coachModule } from "./coach.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -216,7 +217,7 @@ function me() {
   return `${hero()}${sys.best(DIMS, cv)}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // «بدن» has its own parts (body.js); the other dimensions get theirs the same way, one by one
@@ -234,7 +235,12 @@ const parts = partsModule({
 // «سیستم»: quests made from the data every day (system.js)
 const sys = systemModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
-  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); },
+  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); }, coach: () => coach,
+});
+// the coach in the owner's Claude app (coach.js)
+const coach = coachModule({
+  get S() { return S; }, get sys() { return sys; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
 function render() {
@@ -285,6 +291,10 @@ document.addEventListener("click", e => {
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
+  if (a === "backup") { const code = "GL1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+    navigator.clipboard.writeText(code).then(() => toast("کد پشتیبان کپی شد؛ جایی امن نگهش دار"), () => sheet(`<h3>کد پشتیبان</h3><textarea rows="8" readonly>${code}</textarea>`, null, () => {})); }
+  if (a === "restore") sheet(`<h3>وارد کردن کد پشتیبان</h3><p class="hint">همه‌ی داده‌های این دستگاه با کد عوض می‌شود.</p><textarea name="c" rows="6" dir="ltr"></textarea>`, null, f => {
+    try { const v = String(f.get("c") || "").trim().replace(/^GL1:/, ""); const x = JSON.parse(decodeURIComponent(escape(atob(v)))); if (!x || !x.parts && !x.quests) throw 0; S = x; save(); toast("داده‌ها وارد شد"); } catch { toast("کد درست نیست"); return false; } });
   if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { S = fresh(); save(); render(); }
 });
 document.addEventListener("submit", e => {
@@ -301,7 +311,7 @@ render();
 
 // a one-time import of data the owner gave in chat (app/start.json, not in git): items are added once, by title
 async function seed() {
-  let X; try { const r = await fetch("start.json", { cache: "no-store" }); if (!r.ok) return; X = await r.json(); } catch { return; }
+  let X = hashSeed(); if (!X) try { const r = await fetch("start.json", { cache: "no-store" }); if (!r.ok) return; X = await r.json(); } catch { return; }
   S.seeded = S.seeded || []; let n = 0;
   for (const x of [].concat(X)) { if (S.seeded.includes(x.id)) continue; n++;
   S.parts = S.parts || {};
@@ -312,5 +322,10 @@ async function seed() {
       else d[f] = val; } }
   S.seeded.push(x.id); }
   if (n) { save(); render(); toast("اطلاعات تازه وارد شد"); }
+}
+// a link that carries the start data to another device: #seed=<base64 of the same list as start.json>
+function hashSeed() {
+  if (!location.hash.startsWith("#seed=")) return null;
+  try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
 seed();

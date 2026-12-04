@@ -132,12 +132,15 @@ export function systemModule(ctx) {
     const weak = Object.keys(DIMS).map(k => [k, dimScore(S(), k)]).filter(([, s]) => s.final !== null).sort((a, b) => a[1].final - b[1].final)[0];
     const row = q => `<div class="sq${q.done ? " done" : ""}${q.pen ? " pen" : ""}" style="--c:${cv(q.k)}"${q.part && !q.done ? ` data-go="${q.k}|${q.part}"` : ""}>
       <span class="box"${!q.done && (!q.check || q.check === "tx") ? ` data-sq="${q.id}"` : ""}>${q.done ? "✓" : ""}</span>
-      <span class="t"><b>${esc(q.t)}</b><small>${q.pen ? "" : DIMS[q.k][0] + " · "}${esc(q.why)}${q.check && !q.done ? " · <em>خودکار تأیید می‌شود</em>" : ""}</small></span>
+      <span class="t"><b>${q.time ? `<i class="tm num">${fa(+q.time.split(":")[0])}:${q.time.split(":")[1].replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d])}</i>` : ""}${esc(q.t)}</b><small>${q.pen ? "" : DIMS[q.k][0] + " · "}${esc(q.why)}${q.check && !q.done ? " · <em>خودکار تأیید می‌شود</em>" : ""}</small></span>
       <span class="xp num">${q.xp ? fa(q.xp) + "+" : ""}</span></div>`;
     return `<section class="card sys">
       <div class="sh"><span class="tag">سیستم</span><span class="num">${fa(done)} از ${fa(y.q.length)}</span></div>
-      <p class="brief">${weak ? `ضعیف‌ترین بُعد تو الان «${DIMS[weak[0]][0]}» است (${fa(weak[1].final)} از ۱۰). مأموریت‌های امروز تو را به «من برتر» نزدیک می‌کنند.` : "از داده‌هایت مأموریت‌های امروز را ساختم. هر چه بیشتر ثبت کنی، دقیق‌تر می‌شوند."}</p>
+      ${y.briefDay === today() && y.focus ? `<div class="focus"><small>تمرکز امروز</small><b>${esc(y.focus)}</b></div>` : ""}
+      <p class="brief">${y.briefDay === today() && y.brief ? esc(y.brief) : weak ? `ضعیف‌ترین بُعد تو الان «${DIMS[weak[0]][0]}» است (${fa(weak[1].final)} از ۱۰). مأموریت‌های امروز تو را به «من برتر» نزدیک می‌کنند.` : "از داده‌هایت مأموریت‌های امروز را ساختم. هر چه بیشتر ثبت کنی، دقیق‌تر می‌شوند."}</p>
       <div class="sqs">${y.q.map(row).join("")}</div>
+      ${y.review && y.review.day === today() ? `<div class="review"><small>مرور امشب مربی</small><p>${esc(y.review.t)}</p></div>` : ""}
+      <div class="coach"><button class="btn" data-coach="go">${new Date().getHours() >= 17 ? "مرور شب با مربی" : y.ai === today() ? "دوباره از مربی بپرس" : "برو پیش مربی"}</button><button class="btn ghost" data-coach="paste">وارد کن</button></div>
       <div class="sf"><span>زنجیره‌ی سیستم <b class="num">${fa(y.streak)}</b> روز${tier() ? ` · سختی ${fa(tier() + 1)}` : ""}</span><span>${done === y.q.length ? "امروز کامل شد" : `${fa(h)} ساعت مانده · ناتمام = جریمه`}</span></div>
     </section>`;
   }
@@ -153,11 +156,12 @@ export function systemModule(ctx) {
   }
 
   function click(t) {
+    const cb = t.closest("[data-coach]"); if (cb) { ctx.coach()[cb.dataset.coach](); return true; }
     const m = t.closest("[data-sq]");
     if (m) { const q = Y().q.find(x => x.id === m.dataset.sq); if (q && !q.done) { q.done = true; ctx.gain(q.xp, q.k); ctx.save(); ctx.render(); ctx.toast(q.pen ? "جریمه انجام شد" : "سیستم: مأموریت انجام شد"); } return true; }
     const g = t.closest("[data-go]");
     if (g) { const [k, part] = g.dataset.go.split("|"); ctx.go(k, part.startsWith("body.") && ["body.diet", "body.workout", "body.sleep"].includes(part) ? part.slice(5) : part); return true; }
     return false;
   }
-  return { refresh, panel, best, click, state: Y };
+  return { refresh, panel, best, click, state: Y, candidates };
 }

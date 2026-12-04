@@ -264,3 +264,12 @@ svg.line circle.me { fill: #7cc4ff; }
 .bt .bar em { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--accent); border-radius: 2px; }
 .bt b { text-align: left; }
 .bt .bar { overflow: visible; } .bt .bar i { border-radius: 9px; }
+
+/* coach (coach.js) */
+.sys .focus { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(242,181,68,.1); border: 1px solid rgba(242,181,68,.3); }
+.sys .focus small { display: block; color: var(--accent); font-size: 11.5px; } .sys .focus b { font-size: 14.5px; }
+.sq .tm { font-style: normal; color: var(--accent); font-weight: 700; margin-left: 6px; font-size: 13px; }
+.sys .coach { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+.sys .review { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); } .sys .review small { color: var(--accent); font-size: 12px; }
+.sys .review p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.9; }
+.sq .tm { display: inline-block; direction: ltr; unicode-bidi: isolate; margin-left: 8px; padding: 0 6px; border-radius: 6px; background: rgba(242,181,68,.12); }

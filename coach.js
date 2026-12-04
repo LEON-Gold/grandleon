@@ -1,0 +1,91 @@
+// The coach in the owner's own Claude app (owner 2026-12-05: «مربی رو ببریم تو کلاد روی گوشیم»; no API, no server).
+// «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
+// and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
+// reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
+import { dimScore } from "./score.js";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js";
+
+const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، داخل اپ «گرند لئون». می‌خواهم شبیه «من برتر» خودم بشوم (چشم‌اندازم در داده‌ها هست). محکم و دقیق باش، مثل یک سیستم بازی که هر روز مأموریت می‌دهد، ولی واقع‌بین.
+
+قواعد:
+- فقط از داده‌هایی که می‌دهم استفاده کن؛ هیچ عدد، آدم، قرار یا دستاوردی از خودت نساز.
+- صبح: ۵ تا ۷ مأموریت مشخص، شدنی برای امروز، با خط پایان روشن. بیشتر برای ضعیف‌ترین بُعدها و برای چشم‌انداز؛ حداقل یکی که کار اصلی‌ام را مستقیم جلو ببرد.
+- اگر مأموریتی با یکی از «candidates» جور است، id آن را در cand بگذار تا اپ خودش از روی داده تأییدش کند. وگرنه cand را خالی بگذار.
+- time ساعت پیشنهادی شروع (HH:MM) بین بیداری و خواب، یا "".
+- xp: کوچک ۱۰، متوسط ۲۰ تا ۳۰، سخت ۴۰ تا ۶۰. سختی را با tier بالا ببر؛ اگر دیروز بد گذشت، امروز را شدنی ولی جدی بگیر.
+- توصیه‌ی پزشکی، دارویی یا رژیم سخت نده؛ رژیم و تمرین فقط از برنامه‌ی مربی‌ام.
+- شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
+
+شکل جواب: اول یک پیام کوتاه فارسی برای من (۲ تا ۴ جمله). بعد دقیقاً یک بلوک \`\`\`json به این شکل:
+{"brief":"دو سه جمله: چه می‌بینی و چرا این مأموریت‌ها","focus":"مهم‌ترین کار امروز در یک خط","quests":[{"t":"","why":"","dim":"body|mind|psyche|work|money|people|meaning|life","xp":20,"time":"","cand":""}],"review":"","tomorrow":""}
+صبح review و tomorrow را خالی بگذار. شب quests را خالی بگذار مگر بخواهم.`;
+
+export function coachModule(ctx) {
+  const S = () => ctx.S, P = id => (S().parts || {})[id];
+
+  function data(mode) {
+    const s = S(), y = ctx.sys.state(), t = today(), d = new Date(), now = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    const C = ctx.sys.candidates().map((c, i) => ({ ...c, cid: "c" + (i + 1) }));
+    y.cands = C.map(c => ({ cid: c.cid, k: c.k, part: c.part, check: c.check, a: c.a })); ctx.save();
+    const dims = {}; for (const k of Object.keys(DIMS_FA)) { const sc = dimScore(s, k); dims[DIMS_FA[k]] = { score: sc.final, parts: Object.fromEntries(sc.parts.map(p => [p.name, p.r === null ? "بدون داده" : Math.round(p.r * 100) + "%"])) }; }
+    const L = (P("money.ledger") || { tx: [], budget: {} }), mon = L.tx.filter(x => x.day >= addDays(t, -29) && x.dir === "out");
+    const vis = (P("meaning.vision") || {}).v || {}, val = (P("meaning.values") || {}).v || {};
+    const ppl = ((P("people.list") || {}).items || []);
+    return {
+      mode: mode === "evening" ? "شب" : "صبح", date: faFull(t) + "، " + weekday(t), now,
+      name: s.name, sleep: { bed: s.body.sleep.bed, wake: s.body.sleep.wake },
+      vision: { "یک سال": vis.y1 || "", "پنج سال": vis.y5 || "", "ده سال": vis.y10 || "", "آدمی که می‌خواهم باشم": vis.me || "" }, values: val.values || "", rules: val.rules || "",
+      dimensions: dims,
+      projects: ((P("work.projects") || {}).items || []).filter(x => !x.done).map(x => ({ t: x.t, deadline: x.deadline || "", open: x.tasks.filter(z => !z.ok).map(z => z.t), done: x.tasks.filter(z => z.ok).length })),
+      learning: ["mind.books", "mind.courses", "mind.skills"].flatMap(id => ((P(id) || {}).items || []).map(i => ({ t: i.t, status: i.status, have: i.have, total: i.total, note: i.sub || "" }))),
+      money: { budgetMonth: L.total || 0, spent30d: mon.reduce((a, x) => a + x.amt, 0), budgets: L.budget, saving: ((P("money.save") || {}).items || []).map(i => ({ t: i.t, have: i.have, goal: i.total })) },
+      people: ppl.map(x => ({ name: x.name, every: x.every, lastTalk: x.last ? daysBetween(x.last, t) + " روز پیش" : "هرگز", note: x.note || "" })),
+      plans: { diet: s.body.diet.plans.length ? "دارد" : "هنوز ندارد", workout: s.body.workout.plans.length ? "دارد" : "هنوز ندارد" },
+      system: { streak: y.streak, tier: Math.min(3, Math.floor(y.streak / 7)) + 1, last7: (y.log || []).slice(0, 7), todayQuests: y.q.map(q => ({ t: q.t, done: q.done })) },
+      myDailyQuests: s.quests.map(q => ({ t: q.t, done: s.done.includes(q.id) })), goals: s.goals.map(g => ({ t: g.t, steps: g.steps.length, done: g.steps.filter(z => z.ok).length })),
+      lastNotes: (y.notes || []).slice(-3),
+      candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
+    };
+  }
+
+  async function go() {
+    const mode = new Date().getHours() >= 17 ? "evening" : "morning";
+    const text = RULES + "\n\n" + (mode === "evening" ? "الان شب است: روزم را مرور کن." : "الان صبح است: مأموریت‌های امروزم را بده.") + "\n\nداده‌های من:\n" + JSON.stringify(data(mode));
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
+    ctx.toast("کپی شد؛ در Claude فقط paste کن");
+    setTimeout(open, 400);
+  }
+  const open = () => { location.href = "https://claude.ai/new"; };
+
+  // read Claude's answer: the ```json block (or the first {...} in the text)
+  function parse(txt) {
+    const m = txt.match(/```(?:json)?\s*([\s\S]*?)```/); let raw = m ? m[1] : txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1);
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  function apply(o) {
+    const y = ctx.sys.state(), t = today(), C = y.cands || [];
+    if (o.quests && o.quests.length) {
+      const kept = y.q.filter(q => q.done || q.pen);
+      const fresh = o.quests.filter(q => q && q.t).slice(0, 8).map(q => { const c = C.find(x => x.cid === q.cand), k = DIMS_FA[q.dim] ? q.dim : c ? c.k : "life";
+        return { id: uid(), k, part: c ? c.part : null, t: String(q.t), why: String(q.why || ""), xp: Math.max(5, Math.min(80, +q.xp || 20)), time: /^\d{1,2}:\d{2}$/.test(q.time || "") ? q.time : "", check: c ? c.check : null, a: c ? c.a : {}, done: false, ai: true }; })
+        .filter(q => !kept.some(k => k.t === q.t));
+      y.q = [...kept.filter(q => q.pen), ...fresh.sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), ...kept.filter(q => !q.pen)];
+      y.ai = t;
+    }
+    if (o.brief) y.brief = String(o.brief); if (o.focus) y.focus = String(o.focus);
+    if (o.review) y.review = { day: t, t: String(o.review) };
+    if (o.tomorrow) { y.notes = (y.notes || []).filter(n => n.day !== t); y.notes.push({ day: t, t: String(o.tomorrow) }); y.notes = y.notes.slice(-14); }
+    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
+  }
+  function paste() {
+    ctx.sheet(`<h3>جواب مربی</h3><p class="hint">جواب Claude را کامل کپی کن و اینجا بگذار.</p><textarea name="r" rows="9" dir="auto" placeholder="اینجا paste کن"></textarea>`, f => {
+      const o = parse(String(f.get("r") || "")); if (!o) { ctx.toast("بلوک json پیدا نشد؛ کل جواب را کپی کن"); return false; } apply(o);
+    });
+    navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
+  }
+  return { go, paste, parse, apply };
+}
