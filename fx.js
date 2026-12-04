@@ -36,7 +36,21 @@ export function countUp(root) {
       if (p < 1 && out.isConnected) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+    setTimeout(() => { if (out.isConnected) { if (svg) out.nodeValue = out._pre + fmt(to) + out._post; else out.textContent = fmt(to); } }, delay + dur + 120); // the end value even if frames were paused
   });
+}
+
+// iOS 26 home-screen apps sometimes shrink the layout viewport (a WebKit bug), so things pinned to the bottom float high
+// above it. The real height is measured here and the shell, the bottom bar and the sheets are placed from the top with it.
+export function fitViewport() {
+  const sa = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const set = () => {
+    const vv = window.visualViewport ? visualViewport.height : 0, port = innerHeight < innerWidth ? screen.width : screen.height;
+    const h = Math.round(sa && innerWidth < 1024 ? Math.max(innerHeight, vv, Math.min(port, screen.height)) : Math.max(innerHeight, vv));
+    document.documentElement.style.setProperty("--app-h", h + "px");
+  };
+  set(); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); addEventListener("orientationchange", () => setTimeout(set, 300));
+  document.addEventListener("focusout", () => setTimeout(() => { scrollTo(0, 0); set(); }, 60)); // after the keyboard closes
 }
 function* walk(el) { for (const c of el.childNodes) { if (c.nodeType === 3) yield c; else if (c.nodeType === 1 && !c.classList.contains("cu")) yield* walk(c); } }
 

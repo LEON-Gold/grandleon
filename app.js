@@ -14,7 +14,8 @@ import { assessModule } from "./assess.js";
 import { faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js";
 import { pushModule } from "./push.js";
 import { overviewModule } from "./overview.js";
-import { enter, pullToRefresh } from "./fx.js";
+import { enter, pullToRefresh, fitViewport } from "./fx.js";
+fitViewport();
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
