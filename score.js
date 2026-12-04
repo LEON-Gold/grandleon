@@ -1,5 +1,5 @@
 // How a dimension's score is made (owner approved 2026-12-05, «بسازیم»):
-//   final = ratio × data + (1 − ratio) × self      (ratio 0.6 by default, editable in «وضعیت»)
+//   final = data   (owner 2026-12-05: «خودت مشخص کن، نمی‌خوام نمره بذارم»: no self score any more)
 //   data  = the weighted average of each part's rate (0–1) over the last 30 days, × 10
 //   self  = the latest 1–10 the owner gave the dimension
 // A part with no data yet is left out (not counted as zero); coverage says how many parts have data. Each part's
@@ -99,8 +99,7 @@ export function partRates(S, k) {
 export function dimScore(S, k) {
   const L = partRates(S, k), use = L.filter(x => x.r !== null && x.w > 0), sw = use.reduce((a, x) => a + x.w, 0);
   const data = sw ? use.reduce((a, x) => a + x.w * x.r, 0) / sw * 10 : null;
-  const sc = S.scores[k], self = sc.length ? sc[sc.length - 1][1] : null, ratio = S.ratio ?? 0.6;
-  const final = data !== null && self !== null ? ratio * data + (1 - ratio) * self : data ?? self;
+  const self = null, final = data;
   const r1 = v => v === null ? null : Math.round(v * 10) / 10;
   return { data: r1(data), self, final: r1(final), cover: use.length, n: L.filter(x => x.w > 0).length, parts: L };
 }

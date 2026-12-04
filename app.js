@@ -64,7 +64,7 @@ const last = k => { const L = S.scores[k]; return L.length ? L[L.length - 1][1] 
 const first = k => { const L = S.scores[k]; return L.length ? L[0][1] : 0; };
 // the computed score (score.js): 60% the last 30 days' data, 40% the self score
 const fin = k => dimScore(S, k).final || 0;
-const startOf = k => { const h = histFirst(S); return h && h[1][k] !== undefined ? h[1][k] : first(k); };
+const startOf = k => { const h = histFirst(S); return h && h[1][k] !== undefined ? h[1][k] : 0; };
 const weekAgo = k => { const d = new Date(); d.setDate(d.getDate() - 7); const h = histAt(S, d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")); return h && h[k] !== undefined ? h[k] : null; };
 
 // a new day: yesterday's unfinished quests are counted; a day with every quest done keeps the streak
@@ -113,7 +113,7 @@ function radar(size = 320) {
   const poly = f => DK.map((k, i) => pt(i, f(k)).map(x => x.toFixed(1)).join(",")).join(" ");
   const rings = [2, 4, 6, 8, 10].map(v => `<polygon points="${poly(() => v)}" class="ring${v === 10 ? " out" : ""}"/>`).join("");
   const axes = DK.map((k, i) => { const [x, y] = pt(i, 10); return `<line x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ax"/>`; }).join("");
-  const any = DK.some(k => fin(k)), h0 = histFirst(S), moved = h0 && h0[0] !== Object.keys(S.hist).sort().pop(), mine = DK.some(k => last(k));
+  const any = DK.some(k => fin(k)), h0 = histFirst(S), moved = h0 && h0[0] !== Object.keys(S.hist).sort().pop();
   const labels = DK.map((k, i) => { const [x, y] = pt(i, 13.2), v = fin(k);
     return `<g class="lab" data-dim="${k}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="27" fill="transparent"/>
       <text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" style="fill:${cv(k)}">${DIMS[k][0].split(" ")[0]}</text>
@@ -121,9 +121,9 @@ function radar(size = 320) {
   const dots = DK.map((k, i) => { const v = fin(k); if (!v) return ""; const [x, y] = pt(i, v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${cv(k)}"/>`; }).join("");
   return `<svg class="radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="نمودار هشت بُعد">${rings}${axes}
     ${moved ? `<polygon points="${poly(startOf)}" class="start"/>` : ""}
-    ${any ? `<polygon points="${poly(fin)}" class="now"/>` : ""}${mine ? `<polygon points="${poly(last)}" class="self"/>` : ""}${dots}${labels}</svg>
-    ${any ? `<div class="legend"><span><i class="now"></i>نمره</span>${mine ? `<span><i class="self"></i>حس من</span>` : ""}${moved ? `<span><i class="start"></i>شروع</span>` : ""}</div>` : ""}
-    ${any ? "" : `<p class="hint">روی هر بُعد بزن و به خودت از ۱ تا ۱۰ نمره بده؛ این نقطه‌ی شروع مسیرت می‌شود.</p>`}`;
+    ${any ? `<polygon points="${poly(fin)}" class="now"/>` : ""}${dots}${labels}</svg>
+    ${any ? `<div class="legend"><span><i class="now"></i>نمره</span>${moved ? `<span><i class="start"></i>شروع</span>` : ""}</div>` : ""}
+    ${any ? "" : `<p class="hint">نمره‌ها خودکار از چیزهایی که ثبت می‌کنی ساخته می‌شوند: رژیم، خواب، خرج، کتاب… هر بُعد را باز کن و شروع کن.</p>`}`;
 }
 
 function dims() {
@@ -137,17 +137,15 @@ function dims() {
 
 // one dimension: today's score, its path over time, what happened in it, its quests and goals
 function dimPage(k) {
-  const [name, , about] = DIMS[k], L = S.scores[k], v = last(k), mine = L.length && L[L.length - 1][0] === today(), sc = dimScore(S, k), F = sc.final || 0, F0 = startOf(k);
+  const [name, , about] = DIMS[k], sc = dimScore(S, k), F = sc.final || 0, F0 = startOf(k);
   const N = S.notes[k].slice().reverse();
   const Q = S.quests.filter(q => q.s === k), G = S.goals.filter(g => g.s === k);
   return `<button class="back" data-act="back">→ همه‌ی بُعدها</button>
   <section class="card dhead" style="--c:${cv(k)}"><div class="top"><div><div class="name">${name}</div><div class="hi">${about}</div></div><div class="big num">${F ? fa(F) : "–"}<small>/۱۰</small></div></div>
-    <div class="chips"><span class="chip">داده‌ها <b>${sc.data !== null ? fa(sc.data) : "–"}</b></span><span class="chip">حس من <b>${v ? fa(v) : "–"}</b></span><span class="chip">پوشش <b>${fa(sc.cover)} از ${fa(sc.n)}</b></span>${F && F0 && F !== F0 ? `<span class="chip">از شروع <b>${(F - F0 >= 0 ? "+" : "−") + fa(Math.abs(Math.round((F - F0) * 10) / 10))}</b></span>` : ""}</div></section>
+    <div class="chips"><span class="chip">بخش‌های دارای داده <b>${fa(sc.cover)} از ${fa(sc.n)}</b></span>${F && F0 && F !== F0 ? `<span class="chip">از شروع <b>${(F - F0 >= 0 ? "+" : "−") + fa(Math.abs(Math.round((F - F0) * 10) / 10))}</b></span>` : ""}</div></section>
   ${breakdown(k, sc)}
 
   ${k === "body" ? body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
-  <h2>نمره‌ی امروز <small>${mine ? "ثبت شده؛ دوباره بزنی عوض می‌شود" : "امروز چند می‌دهی؟"}</small></h2>
-  <section class="card" style="--c:${cv(k)}"><div class="score">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-score="${n}" class="${mine && v === n ? "on" : ""}">${fa(n)}</button>`).join("")}</div></section>
 
   <h2>مسیر <small>${pathOf(k).length ? "از " + faDay(pathOf(k)[0][0]) : ""}</small></h2>
   <section class="card">${line(k)}</section>
@@ -165,23 +163,22 @@ function dimPage(k) {
 // the path of one dimension's scores (1–10) by date
 const pathOf = k => Object.keys(S.hist || {}).sort().filter(d => S.hist[d][k] !== undefined).map(d => [d, S.hist[d][k]]);
 function line(k) {
-  const L = pathOf(k), M = S.scores[k];
-  if (!L.length) return `<div class="empty">اولین نمره را بده یا داده ثبت کن تا مسیر شروع شود.</div>`;
+  const L = pathOf(k);
+  if (!L.length) return `<div class="empty">از روزی که داده ثبت کنی مسیر شروع می‌شود.</div>`;
   const W = 340, H = 150, px = 26, py = 14, t0 = new Date(L[0][0]).getTime(), t1 = new Date(L[L.length - 1][0]).getTime(), span = Math.max(1, t1 - t0);
   const X = d => L.length === 1 ? W / 2 : px + 8 + (new Date(d).getTime() - t0) / span * (W - 2 * px - 8); // oldest on the left
   const Y = v => H - py - (v - 1) / 9 * (H - 2 * py);
   const grid = [1, 5, 10].map(v => `<line x1="${px}" x2="${W - px}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${px - 6}" y="${Y(v) + 4}" class="gl" text-anchor="end">${fa(v)}</text>`).join("");
   const pts = L.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-  return `<svg class="line" viewBox="0 0 ${W} ${H + 16}" style="--c:${cv(k)}">${grid}<polyline points="${pts}"/>${L.length < 40 ? L.map(([d, v]) => `<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3"/>`).join("") : ""}${M.filter(([d]) => d >= L[0][0]).map(([d, v]) => `<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" class="me"/>`).join("")}
+  return `<svg class="line" viewBox="0 0 ${W} ${H + 16}" style="--c:${cv(k)}">${grid}<polyline points="${pts}"/>${L.length < 40 ? L.map(([d, v]) => `<circle cx="${X(d).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3"/>`).join("") : ""}
     <text x="${px}" y="${H + 12}" class="gl" text-anchor="start">⁧${faDay(L[0][0])}⁩</text>${L.length > 1 ? `<text x="${W - px}" y="${H + 12}" class="gl" text-anchor="end">⁧${faDay(L[L.length - 1][0])}⁩</text>` : ""}</svg>
-    <div class="legend"><span><i class="now"></i>نمره‌ی هر روز</span>${M.length ? `<span><i class="me"></i>نمره‌ی خودم</span>` : ""}</div>`;
+    <div class="legend"><span><i class="now"></i>نمره‌ی هر روز</span></div>`;
 }
 
 // which part pulls the score down: each part's rate, its weight, the lowest one marked; tap a row to open the part
 function breakdown(k, sc) {
   const use = sc.parts.filter(x => x.r !== null && x.w > 0), low = use.length > 1 ? use.reduce((a, b) => b.r < a.r ? b : a) : null;
-  const ratio = Math.round((S.ratio ?? 0.6) * 100);
-  return `<h2>نمره از کجا آمده <small>${fa(ratio)}٪ داده‌های ۳۰ روز · ${fa(100 - ratio)}٪ حس من</small></h2>
+  return `<h2>نمره از کجا آمده <small>از داده‌های ۳۰ روز اخیر</small></h2>
   <section class="card brk" style="--c:${cv(k)}">${sc.parts.map(x => `<div class="br${x === low ? " low" : ""}${x.w ? "" : " off"}"${x.sub ? ` data-sub="${x.sub}"` : ""}>
       <span class="t">${esc(x.name)}${x.w !== 1 ? `<small>وزن ${fa(x.w)}</small>` : ""}${x === low ? `<small class="lo">پایین‌ترین</small>` : ""}</span>
       ${x.r === null ? `<span class="na">هنوز داده نیست</span>` : `<span class="bar"><i style="width:${Math.round(x.r * 100)}%"></i></span><b class="num">${fa(Math.round(x.r * 100))}٪</b>`}</div>`).join("")}
@@ -218,8 +215,7 @@ function me() {
   return `${hero()}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">
-    <label>سهم داده‌ها در نمره‌ی هر بُعد (بقیه: حس خودم)</label><select id="ratio">${[0, 20, 40, 50, 60, 70, 80, 100].map(v => `<option value="${v}"${Math.round((S.ratio ?? 0.6) * 100) === v ? " selected" : ""}>${fa(v)}٪ داده · ${fa(100 - v)}٪ حس من</option>`).join("")}</select><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // «بدن» has its own parts (body.js); the other dimensions get theirs the same way, one by one
@@ -292,5 +288,5 @@ document.addEventListener("submit", e => {
   save(); render();
 });
 document.addEventListener("input", e => parts.input(e));
-document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } if (e.target.id === "ratio") { S.ratio = +e.target.value / 100; save(); toast("سهم داده‌ها: " + fa(+e.target.value) + "٪"); } });
+document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
