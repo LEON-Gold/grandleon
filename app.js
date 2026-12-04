@@ -4,6 +4,8 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
+import { bodyModule, blank as bodyBlank } from "./body.js";
+
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
 const DIMS = {
@@ -43,7 +45,7 @@ function fresh() {
       { id: uid(), t: "مهم‌ترین کار امروز", s: "work", xp: 40 },
       { id: uid(), t: "ثبت خرج‌های امروز", s: "money", xp: 15 },
     ],
-    done: [], goals: [], log: [],
+    done: [], goals: [], log: [], body: bodyBlank(),
   };
 }
 let S = load();
@@ -51,6 +53,7 @@ function load() {
   let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!s) return fresh();
   // older copies had four stats only: the new dimensions start empty
+  if (!s.body) s.body = bodyBlank();
   for (const f of ["stats", "scores", "notes"]) { s[f] = s[f] || {}; for (const k of DK) if (s[f][k] === undefined) s[f][k] = f === "stats" ? 0 : []; }
   return s;
 }
@@ -79,7 +82,7 @@ function gain(xp, k) {
   if (up) toast("سطح " + fa(S.lv) + " · رتبه " + rankOf(S.lv));
 }
 
-let tab = "today", dim = null;
+let tab = "today", dim = null, sub = null;
 const $ = q => document.querySelector(q);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -132,6 +135,7 @@ function dimPage(k) {
   <section class="card dhead" style="--c:${cv(k)}"><div class="top"><div><div class="name">${name}</div><div class="hi">${about}</div></div><div class="big num">${v ? fa(v) : "–"}<small>/۱۰</small></div></div>
     <div class="chips"><span class="chip">امتیاز این بُعد <b>${fa(S.stats[k])}</b></span><span class="chip">ثبت‌ها <b>${fa(L.length)}</b></span>${L.length > 1 ? `<span class="chip">از شروع <b>${(v - first(k) >= 0 ? "+" : "−") + fa(Math.abs(v - first(k)))}</b></span>` : ""}</div></section>
 
+  ${k === "body" ? body.cards() : ""}
   <h2>نمره‌ی امروز <small>${mine ? "ثبت شده؛ دوباره بزنی عوض می‌شود" : "امروز چند می‌دهی؟"}</small></h2>
   <section class="card" style="--c:${cv(k)}"><div class="score">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button data-score="${n}" class="${mine && v === n ? "on" : ""}">${fa(n)}</button>`).join("")}</div></section>
 
@@ -194,10 +198,17 @@ function me() {
   <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
+// «بدن» has its own parts (body.js); the other dimensions get theirs the same way, one by one
+const body = bodyModule({
+  get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); },
+});
+
 function render() {
   rollDay();
   $("#app").innerHTML = tab === "today" ? hero() + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
-    : tab === "dims" ? (dim ? dimPage(dim) : dims()) : tab === "goals" ? goals(true) : me();
+    : tab === "dims" ? (dim ? (dim === "body" && sub ? body.page(sub) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 
@@ -214,9 +225,11 @@ function sheet(html, k0, onOk) {
 const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type="button" data-s="${k}" style="--c:${cv(k)}">${DIMS[k][0].split(" ")[0]}</button>`).join("")}</div>`;
 
 document.addEventListener("click", e => {
+  const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
+  if (b && body.click(b)) return;
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; render(); scrollTo(0, 0); return; }
-  if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; render(); scrollTo(0, 0); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; render(); scrollTo(0, 0); return; }
+  if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; sub = null; render(); scrollTo(0, 0); return; }
   if (t.dataset.score) { const L = S.scores[dim], v = +t.dataset.score, d = today();
     if (L.length && L[L.length - 1][0] === d) L[L.length - 1][1] = v; else { L.push([d, v]); gain(10, null); }
     save(); render(); toast(DIMS[dim][0] + ": " + fa(v) + " از ۱۰"); return; }
@@ -235,10 +248,11 @@ document.addEventListener("click", e => {
   if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { S = fresh(); save(); render(); }
 });
 document.addEventListener("submit", e => {
+  if (e.target.classList.contains("night")) { e.preventDefault(); body.submit(e.target); return; }
   const f = e.target.closest(".addstep,.addnote"); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return;
   if (f.classList.contains("addnote")) { S.notes[f.dataset.k].push({ id: uid(), day: today(), t: v }); gain(5, f.dataset.k); }
   else S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false });
   save(); render();
 });
-document.addEventListener("change", e => { if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
+document.addEventListener("change", e => { body.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
