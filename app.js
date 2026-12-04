@@ -7,6 +7,7 @@
 import { bodyModule, blank as bodyBlank } from "./body.js";
 import { partsModule } from "./parts.js";
 import { dimScore, snapshot, histAt, histFirst } from "./score.js";
+import { systemModule, TARGET } from "./system.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -119,10 +120,10 @@ function radar(size = 320) {
       <text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" style="fill:${cv(k)}">${DIMS[k][0].split(" ")[0]}</text>
       <text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" class="v">${v ? fa(v) : "–"}</text></g>`; }).join("");
   const dots = DK.map((k, i) => { const v = fin(k); if (!v) return ""; const [x, y] = pt(i, v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${cv(k)}"/>`; }).join("");
-  return `<svg class="radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="نمودار هشت بُعد">${rings}${axes}
+  return `<svg class="radar" viewBox="0 0 ${size} ${size}" role="img" aria-label="نمودار هشت بُعد">${rings}${axes}<polygon points="${poly(() => TARGET)}" class="best"/>
     ${moved ? `<polygon points="${poly(startOf)}" class="start"/>` : ""}
     ${any ? `<polygon points="${poly(fin)}" class="now"/>` : ""}${dots}${labels}</svg>
-    ${any ? `<div class="legend"><span><i class="now"></i>نمره</span>${moved ? `<span><i class="start"></i>شروع</span>` : ""}</div>` : ""}
+    ${any ? `<div class="legend"><span><i class="now"></i>نمره</span><span><i class="best"></i>من برتر</span>${moved ? `<span><i class="start"></i>شروع</span>` : ""}</div>` : ""}
     ${any ? "" : `<p class="hint">نمره‌ها خودکار از چیزهایی که ثبت می‌کنی ساخته می‌شوند: رژیم، خواب، خرج، کتاب… هر بُعد را باز کن و شروع کن.</p>`}`;
 }
 
@@ -192,7 +193,7 @@ function questRow(q) {
 }
 function quests() {
   const pen = S.missed ? `<div class="card penalty">دیروز ${fa(S.missed)} مأموریت ماند. جریمه: امروز همه را تمام کن تا زنجیره دوباره شروع شود.</div>` : "";
-  return `${pen}<h2>مأموریت‌های امروز <small>هر روز تکرار می‌شوند</small></h2>
+  return `${pen}<h2>مأموریت‌های من <small>هر روز تکرار می‌شوند</small></h2>
   <div class="quests">${S.quests.map(questRow).join("") || `<div class="empty">هنوز مأموریتی نداری.</div>`}</div>
   <button class="add" data-act="newq">+ مأموریت تازه</button>
   ${S.quests.length && S.done.length === S.quests.length ? `<div class="dayend">همه‌ی مأموریت‌های امروز انجام شد.</div>` : ""}`;
@@ -212,7 +213,7 @@ function goals(all) {
 }
 function me() {
   const L = S.log.slice(0, 14), top = Math.max(10, ...Object.values(S.stats));
-  return `${hero()}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
+  return `${hero()}${sys.best(DIMS, cv)}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
   <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}"><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
@@ -230,9 +231,15 @@ const parts = partsModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; }, dimName: k => DIMS[k][0],
 });
 
+// «سیستم»: quests made from the data every day (system.js)
+const sys = systemModule({
+  get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
+  go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); scrollTo(0, 0); },
+});
+
 function render() {
-  rollDay(); snapshot(S, DK); save();
-  $("#app").innerHTML = tab === "today" ? hero() + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
+  rollDay(); snapshot(S, DK); sys.refresh(); save();
+  $("#app").innerHTML = tab === "today" ? hero() + sys.panel(DIMS, cv) + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
     : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -250,6 +257,7 @@ function sheet(html, k0, onOk) {
 const seg = `<label>بُعد</label><div class="seg">${DK.map(k => `<button type="button" data-s="${k}" style="--c:${cv(k)}">${DIMS[k][0].split(" ")[0]}</button>`).join("")}</div>`;
 
 document.addEventListener("click", e => {
+  if (sys.click(e.target)) return;
   const g = e.target.closest("[data-sub],[data-act=back-dim]");
   if (g) { sub = g.dataset.sub || null; render(); scrollTo(0, 0); return; }
   const pp = e.target.closest("[data-p]");

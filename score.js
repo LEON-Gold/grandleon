@@ -50,7 +50,7 @@ function rate(p, d) {
       if (p.mode === "last" || !p.target) { const W = weeks(f), have = new Set(Object.keys(d.days).filter(x => x >= startOf(f)).map(weekStart)); return W.filter(w => have.has(w)).length / W.length; }
       const D = days(f); return D.reduce((a, x) => a + clamp((d.days[x] || 0) / p.target), 0) / D.length; }
     case "track": { if (p.progress === false || !d.items.length) return null;
-      const acts = d.items.flatMap(i => [i.day, i.doneDay, ...(i.hist || []).map(h => h.day)]).filter(Boolean); if (!acts.length) return null;
+      const acts = d.items.flatMap(i => [i.doneDay, ...(i.hist || []).map(h => h.day)]).filter(Boolean); if (!acts.length) return null; // adding an item is not progress
       const f = acts.sort()[0], W = weeks(f), have = new Set(acts.filter(x => x >= startOf(f)).map(weekStart)); return W.filter(w => have.has(w)).length / W.length; }
     case "ledger": { const T = d.tx.filter(t => t.day >= from0() && t.day <= today()); if (!T.length) return null;
       const sum = (dir, c) => T.filter(t => t.dir === dir && (!c || t.cat === c)).reduce((a, t) => a + t.amt, 0), I = sum("in"), O = sum("out");
@@ -69,7 +69,7 @@ function rate(p, d) {
     case "recur": { if (!d.items.length) return null; return d.items.filter(x => x.last && daysBetween(x.last, today()) <= x.every).length / d.items.length; }
     case "projects": { const L = d.items.filter(x => !x.done || (x.doneDay && x.doneDay >= from0())); if (!L.length) return null;
       const ok = L.filter(x => !x.deadline || (x.done ? x.doneDay <= x.deadline : x.deadline >= today())).length / L.length;
-      const T = L.filter(x => !x.done).flatMap(x => x.tasks); return T.length ? 0.5 * ok + 0.5 * T.filter(t => t.ok).length / T.length : ok; }
+      const T = L.filter(x => !x.done).flatMap(x => x.tasks); return 0.5 * ok + 0.5 * (T.length ? T.filter(t => t.ok).length / T.length : 0); } // no steps yet = nothing done
     case "text": { const n = p.fields.filter(([k]) => String((d.v || {})[k] || "").trim()).length; if (!n) return null;
       return n / p.fields.length * (d.at && daysBetween(d.at, today()) <= 90 ? 1 : 0.5); }
   }
