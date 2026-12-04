@@ -12,6 +12,7 @@ import { coachModule } from "./coach.js";
 import { syncModule } from "./sync.js";
 import { assessModule } from "./assess.js";
 import { faFull as faFullJ } from "./jdate.js";
+import { overviewModule } from "./overview.js";
 
 const KEY = "grandleon.v1";
 // the eight dimensions: key → [name, colour variable, what it covers]
@@ -98,7 +99,7 @@ function gain(xp, k) {
   if (up) toast("سطح " + fa(S.lv) + " · رتبه " + rankOf(S.lv));
 }
 
-let tab = "today", dim = null, sub = null;
+let tab = "home", dim = null, sub = null, lastTab = "";
 const $ = q => document.querySelector(q);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -270,6 +271,12 @@ const assess = assessModule({
   close: () => { assessOn = false; render(); scrollTo(0, 0); },
 });
 
+// «خانه»: the Overview dashboard (overview.js)
+const ov = overviewModule({
+  get S() { return S; }, get sys() { return sys; }, fa, esc, cv, DIMS, faDate, faDay, rank: rankOf, toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
+});
+
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
   get S() { return S; },
@@ -278,9 +285,10 @@ const sync = syncModule({
 
 function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
-  $("#app").innerHTML = assessOn ? assess.page() : tab === "today" ? hero() + intake() + sys.panel(DIMS, cv) + `<h2>هشت بُعد <small>برای جزئیات بزن</small></h2><section class="card mini">${radar()}</section>` + quests() + goals(false)
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
     : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
+  const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view; const m = $("#app"); m.classList.remove("enter"); void m.offsetWidth; m.classList.add("enter"); }
 }
 
 // ---------------- sheets (add a quest / a goal) ----------------
@@ -325,6 +333,7 @@ document.addEventListener("click", e => {
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
+  if (a === "catw") ov.weights();
   if (a === "assess") { assessOn = true; assess.start(0); render(); scrollTo(0, 0); }
   if (a === "assessres") { assessOn = true; assess.showResult(); render(); scrollTo(0, 0); }
   if (a === "syncon") sheet(`<h3>وصل کردن این دستگاه</h3><p class="hint">کلید گیت‌هاب مخزن «grandleon-data» را اینجا بگذار. کلید فقط روی همین دستگاه می‌ماند. اولین دستگاهی که وصل می‌شود اطلاعاتش را می‌فرستد؛ بقیه همان را می‌گیرند.</p><input name="t" dir="ltr" autocomplete="off" placeholder="github_pat_…">`, null, f => {
