@@ -177,7 +177,7 @@ function line(k) {
 
 // which part pulls the score down: each part's rate, its weight, the lowest one marked; tap a row to open the part
 function breakdown(k, sc) {
-  const use = sc.parts.filter(x => x.r !== null && x.w > 0), low = use.length > 1 ? use.reduce((a, b) => b.r < a.r ? b : a) : null;
+  const use = sc.parts.filter(x => x.r !== null && x.w > 0), lo0 = use.length > 1 ? use.reduce((a, b) => b.r < a.r ? b : a) : null, low = lo0 && use.some(x => x.r > lo0.r) ? lo0 : null;
   return `<h2>نمره از کجا آمده <small>از داده‌های ۳۰ روز اخیر</small></h2>
   <section class="card brk" style="--c:${cv(k)}">${sc.parts.map(x => `<div class="br${x === low ? " low" : ""}${x.w ? "" : " off"}"${x.sub ? ` data-sub="${x.sub}"` : ""}>
       <span class="t">${esc(x.name)}${x.w !== 1 ? `<small>وزن ${fa(x.w)}</small>` : ""}${x === low ? `<small class="lo">پایین‌ترین</small>` : ""}</span>
@@ -290,3 +290,17 @@ document.addEventListener("submit", e => {
 document.addEventListener("input", e => parts.input(e));
 document.addEventListener("change", e => { body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
+
+// a one-time import of data the owner gave in chat (app/start.json, not in git): items are added once, by title
+async function seed() {
+  let x; try { const r = await fetch("start.json", { cache: "no-store" }); if (!r.ok) return; x = await r.json(); } catch { return; }
+  S.seeded = S.seeded || []; if (S.seeded.includes(x.id)) return;
+  S.parts = S.parts || {};
+  for (const [id, v] of Object.entries(x.parts)) { const d = S.parts[id] || (S.parts[id] = {});
+    for (const [f, val] of Object.entries(v)) {
+      if (Array.isArray(val)) { d[f] = d[f] || []; for (const it of val) if (!d[f].some(y => (y.t || y.name) === (it.t || it.name))) d[f].push({ id: uid(), ...it }); }
+      else if (val && typeof val === "object") d[f] = { ...(d[f] || {}), ...val };
+      else d[f] = val; } }
+  S.seeded.push(x.id); save(); render(); toast("اطلاعات شروع وارد شد");
+}
+seed();

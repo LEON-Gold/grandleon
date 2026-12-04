@@ -91,7 +91,7 @@ export function partRates(S, k) {
   const W = S.weights || {}, w = id => W[id] === undefined ? 1 : W[id], L = [];
   if (k === "body") { const f = { "body.diet": diet, "body.workout": workout, "body.sleep": sleep };
     for (const [id, name, sub] of BODY_PARTS) L.push({ id, name, sub, r: f[id](S.body), w: w(id) }); }
-  for (const p of PARTS[k] || []) if (!(p.kind === "track" && p.progress === false)) L.push({ id: p.id, name: p.name, sub: p.id, r: rate(p, (S.parts || {})[p.id]), w: w(p.id) });
+  for (const p of PARTS[k] || []) if (p.kind !== "pick" && !(p.kind === "track" && p.progress === false)) L.push({ id: p.id, name: p.name, sub: p.id, r: rate(p, (S.parts || {})[p.id]), w: w(p.id) });
   L.push({ id: "q." + k, name: "مأموریت‌های روزانه", sub: null, r: quests(S, k), w: w("q." + k) });
   return L;
 }

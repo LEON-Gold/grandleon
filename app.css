@@ -230,3 +230,8 @@ svg.line circle.me { fill: #7cc4ff; }
 .brk .br b { font-size: 13px; text-align: left; }
 .brk .br .na { grid-column: 2 / 4; font-size: 12px; color: var(--mute); text-align: left; }
 .brk .br.off { opacity: .45; }
+
+/* «کتاب برای من» */
+.seg.wrap { display: flex; flex-wrap: wrap; }
+.seg.wrap button { padding: 8px 12px; }
+.btn:disabled { opacity: .4; cursor: default; }

@@ -10,6 +10,7 @@
 //   projects work projects with a deadline and their tasks
 //   text     writing that changes slowly (vision, values)
 // Data: S.parts[partId] (each kind's own shape, see blank()).
+import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js";
 import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
@@ -20,7 +21,7 @@ const num = s => +String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹
 const opts = (L, v) => L.map(x => { const [k, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k)}"${String(k) === String(v) ? " selected" : ""}>${esc(t)}</option>`; }).join("");
 const weekStart = d => { const x = new Date(d + "T12:00"); return addDays(d, -((x.getDay() + 1) % 7)); }; // weeks start on Saturday
 const MOOD = ["خیلی بد", "بد", "معمولی", "خوب", "عالی"];
-const EVERY = [[0, "یادآوری نکن"], [7, "هر هفته"], [14, "هر دو هفته"], [30, "هر ماه"], [60, "هر دو ماه"], [90, "هر سه ماه"]];
+const EVERY = [[0, "یادآوری نکن"], [1, "هر روز"], [3, "هر سه روز"], [7, "هر هفته"], [14, "هر دو هفته"], [30, "هر ماه"], [60, "هر دو ماه"], [90, "هر سه ماه"]];
 
 export const PARTS = {
   body: [
@@ -28,6 +29,7 @@ export const PARTS = {
     { id: "body.water", kind: "metric", name: "آب", about: "لیوان‌های آب امروز", unit: "لیوان", target: 8, step: 1, mode: "sum" },
   ],
   mind: [
+    { id: "mind.pick", kind: "pick", name: "کتاب برای من", about: "چند سؤال درباره‌ی سلیقه‌ات، و پنج کتاب پیشنهادی" },
     { id: "mind.books", kind: "track", name: "کتاب‌ها", about: "چه می‌خوانم، چقدر مانده", unit: "صفحه", sub: "نویسنده", statuses: ["می‌خواهم بخوانم", "در حال خواندن", "خواندم"] },
     { id: "mind.courses", kind: "track", name: "دوره‌ها و یادگیری", about: "دوره‌ها، کلاس‌ها، آموزش‌ها", unit: "جلسه", sub: "کجا / استاد", statuses: ["برنامه دارم", "در حال یادگیری", "تمام شد"] },
     { id: "mind.skills", kind: "track", name: "مهارت‌ها", about: "هر مهارت و سطحش از ۱۰", unit: "سطح", total: 10, sub: "برای چه", statuses: ["شروع نشده", "در حال تمرین", "مسلط شدم"] },
@@ -45,12 +47,12 @@ export const PARTS = {
   ],
   money: [
     { id: "money.ledger", kind: "ledger", name: "درآمد و خرج", about: "هر تراکنش، جمع ماه، بودجه",
-      out: ["خوراک", "خانه و قبض", "رفت‌وآمد", "خرید", "تفریح", "سلامت", "قسط و بدهی", "سایر"], in: ["حقوق", "کار و فروش", "سود و سرمایه", "سایر"] },
+      out: ["رفت‌وآمد", "رژیم غذایی", "باشگاه", "رستوران و خوش‌گذرانی", "خوراک", "خانه و قبض", "خرید", "سلامت", "قسط و بدهی", "سایر"], in: ["حقوق", "کار و فروش", "سود و سرمایه", "سایر"] },
     { id: "money.save", kind: "track", name: "پس‌انداز", about: "هر هدف پس‌انداز و چقدر جمع شده", unit: "تومان", money: true, sub: "برای چه", statuses: ["در حال جمع کردن", "رسیدم"] },
     { id: "money.debts", kind: "debts", name: "بدهی و طلب", about: "به چه کسی بدهکارم، از چه کسی طلب دارم" },
   ],
   people: [
-    { id: "people.list", kind: "people", name: "آدم‌های مهم", about: "تماس‌ها، آخرین دیدار، تولدها", circles: ["خانواده", "دوست", "همکار", "سایر"] },
+    { id: "people.list", kind: "people", name: "آدم‌های مهم", about: "تماس‌ها، آخرین دیدار، تولدها", circles: ["خانواده", "شریک زندگی", "دوست", "همکار", "سایر"] },
     { id: "people.review", kind: "journal", name: "مرور روابط", about: "هر هفته: با چه کسانی بودم", period: "week", questions: ["این هفته با چه کسی وقت خوبی گذراندم؟", "به چه کسی باید سر بزنم یا زنگ بزنم؟"] },
   ],
   meaning: [
@@ -66,7 +68,7 @@ export const PARTS = {
   ],
 };
 const ALL = Object.values(PARTS).flat(), byId = id => ALL.find(p => p.id === id);
-const blank = p => ({ metric: { days: {} }, track: { items: [] }, ledger: { tx: [], budget: {} }, debts: { items: [] }, people: { items: [] }, journal: { e: {} }, recur: { items: [] }, projects: { items: [] }, text: { v: {}, at: "" } })[p.kind];
+const blank = p => ({ metric: { days: {} }, track: { items: [] }, ledger: { tx: [], budget: {} }, debts: { items: [] }, people: { items: [] }, journal: { e: {} }, recur: { items: [] }, projects: { items: [] }, text: { v: {}, at: "" }, pick: { a: {}, recs: [] } })[p.kind];
 
 export function partsModule(ctx) {
   const D = p => { const P = ctx.S.parts || (ctx.S.parts = {}); return P[p.id] || (P[p.id] = blank(p)); };
@@ -87,6 +89,7 @@ export function partsModule(ctx) {
       case "recur": { if (!d.items.length) return "هنوز کاری اضافه نشده"; const due = d.items.filter(x => left(x) <= 0).length; return due ? fa(due) + " کار امروز یا عقب‌افتاده" : "همه به‌روز است"; }
       case "projects": { const A = d.items.filter(x => !x.done); return A.length ? fa(A.length) + " پروژه‌ی در جریان" : "پروژه‌ی در جریانی نیست"; }
       case "text": return d.at ? "آخرین تغییر: " + faDay(d.at) : "هنوز نوشته نشده";
+      case "pick": return d.recs.length ? fa(d.recs.length) + " کتاب پیشنهاد شده" : "چهار سؤال، پنج پیشنهاد";
     }
   }
   const cards = k => (PARTS[k] || []).map(p => `<button class="sub" data-sub="${p.id}" style="--c:var(--d-${k})"><b>${p.name}</b><small>${esc(summary(p))}</small><i>›</i></button>`).join("");
@@ -95,7 +98,7 @@ export function partsModule(ctx) {
   function page(k, id) {
     const p = byId(id); if (!p) return "";
     const head = `<button class="back" data-act="back-dim">→ ${ctx.dimName(k)}</button><h1 class="ttl" style="color:var(--d-${k})">${p.name}</h1><p class="lead">${esc(p.about)}</p>`;
-    return `<div style="--c:var(--d-${k})">${head}${({ metric, track, ledger, debts, people, journal, recur, projects, text })[p.kind](p, D(p))}</div>`;
+    return `<div style="--c:var(--d-${k})">${head}${({ metric, track, ledger, debts, people, journal, recur, projects, text, pick })[p.kind](p, D(p))}</div>`;
   }
 
   // metric: today's number, quick steps, the last 14 days
@@ -292,6 +295,19 @@ export function partsModule(ctx) {
       <p class="hint">${d.at ? "آخرین تغییر: " + faFull(d.at) : "هر وقت از خانه بیرون بیایی خودش ذخیره می‌شود."}</p>`;
   }
 
+  // «کتاب برای من»: four questions, then five books; each can go straight into «کتاب‌ها»
+  let draftA = null;
+  function pick(p, d) {
+    const a = draftA || (draftA = JSON.parse(JSON.stringify(d.a))), books = (D(byId("mind.books")).items || []).map(i => i.t);
+    const q = (title, name, L) => `<h2>${title}</h2><div class="seg wrap">${L.map(([k, t]) => `<button type="button" data-p="bq" data-name="${name}" data-v="${k}" class="${(name === "g" ? (a.g || []).includes(k) : a[name] === k) ? "on" : ""}">${t}</button>`).join("")}</div>`;
+    const ready = (a.g || []).length && a.st && a.len && a.w;
+    const R = d.recs.map(t => BOOKS.find(b => b[0] === t)).filter(Boolean);
+    return `${q("۱. الان بیشتر دنبال چه هستی؟ <small>تا دو مورد</small>", "g", GOALS)}${q("۲. چه جور کتابی را تا آخر می‌خوانی؟", "st", STYLES)}${q("۳. حجم کتاب", "len", LENGTHS)}${q("۴. به کارت (لئون، فروش، برند) ربط داشته باشد؟", "w", WORK)}
+      <button class="btn wide" data-p="bgo" data-part="${p.id}" ${ready ? "" : "disabled"}>${R.length ? "پیشنهاد تازه" : "پیشنهاد بده"}</button>
+      ${R.length ? `<h2>پیشنهادهای تو</h2><div class="plist">${R.map(b => `<div class="person"><span class="t"><b>${b[0]}</b><small>${b[1]} · ${b[5]}</small></span>${books.includes(b[0]) ? `<span class="chip">در فهرست</span>` : `<button class="btn ghost sm" data-p="badd" data-part="${p.id}" data-v="${esc(b[0])}">به فهرستم</button>`}</div>`).join("")}</div>
+      <p class="hint">کتاب را که اضافه کنی، در «کتاب‌ها» تعداد صفحه‌اش را بنویس تا پیشرفتت حساب شود.</p>` : ""}`;
+  }
+
   const dimOf = p => Object.keys(PARTS).find(k => PARTS[k].includes(p));
   const item = (L, id) => L.find(x => x.id === id);
 
@@ -326,6 +342,11 @@ export function partsModule(ctx) {
       case "jedit": projectSheet(p, item(d.items, id)); return true;
       case "jdel": if (confirm("پروژه پاک شود؟")) { d.items = d.items.filter(x => x.id !== id); ctx.closeSheet(); save(); } return true;
       case "jdone": { const x = item(d.items, id); x.done = !x.done; if (x.done) { x.doneDay = today(); ctx.gain(50, "work"); ctx.toast("پروژه تمام شد: ۵۰+ امتیاز"); } ctx.closeSheet(); save(); return true; }
+      case "bq": { const a = draftA || (draftA = JSON.parse(JSON.stringify(D(byId("mind.pick")).a))), n = t.dataset.name, v = t.dataset.v;
+        if (n === "g") { const G = a.g || (a.g = []), i = G.indexOf(v); if (i >= 0) G.splice(i, 1); else { G.push(v); if (G.length > 2) G.shift(); } } else a[n] = v;
+        ctx.render(); return true; }
+      case "bgo": { d.a = JSON.parse(JSON.stringify(draftA || d.a)); const have = (D(byId("mind.books")).items || []).map(i => i.t); d.recs = recommend(d.a, have).map(b => b[0]); save(); return true; }
+      case "badd": { const b = BOOKS.find(x => x[0] === t.dataset.v), B = D(byId("mind.books")); if (b && !B.items.some(i => i.t === b[0])) { B.items.push({ id: uid(), day: today(), t: b[0], sub: b[1], status: "می‌خواهم بخوانم", have: 0, total: 0 }); ctx.gain(5, "mind"); ctx.toast(b[0] + " به فهرست کتاب‌ها رفت"); } save(); return true; }
       case "jtask": { const x = item(d.items, id), s = x.tasks.find(z => z.id === t.dataset.v); s.ok = !s.ok; ctx.gain(s.ok ? 10 : -10, "work"); save(); return true; }
     }
     return false;
