@@ -4,19 +4,19 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=34";
-import { partsModule } from "./parts.js?v=34";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=34";
-import { systemModule, TARGET } from "./system.js?v=34";
-import { coachModule } from "./coach.js?v=34";
-import { syncModule } from "./sync.js?v=34";
-import { assessModule } from "./assess.js?v=34";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=34";
-import { pushModule } from "./push.js?v=34";
-import { overviewModule } from "./overview.js?v=34";
-import { routineModule } from "./routine.js?v=34";
-import { plannerModule } from "./planner.js?v=34";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=34";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=35";
+import { partsModule } from "./parts.js?v=35";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=35";
+import { systemModule, TARGET } from "./system.js?v=35";
+import { coachModule } from "./coach.js?v=35";
+import { syncModule } from "./sync.js?v=35";
+import { assessModule } from "./assess.js?v=35";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=35";
+import { pushModule } from "./push.js?v=35";
+import { overviewModule } from "./overview.js?v=35";
+import { routineModule } from "./routine.js?v=35";
+import { plannerModule } from "./planner.js?v=35";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=35";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -252,7 +252,7 @@ function me() {
   return `${hero()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><small class="hint" id="vpinfo" dir="ltr"></small><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
