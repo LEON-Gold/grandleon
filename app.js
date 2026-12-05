@@ -4,21 +4,21 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=42";
-import { partsModule, PARTS } from "./parts.js?v=42";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=42";
-import { systemModule, TARGET } from "./system.js?v=42";
-import { coachModule } from "./coach.js?v=42";
-import { syncModule } from "./sync.js?v=42";
-import { assessModule } from "./assess.js?v=42";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=42";
-import { pushModule } from "./push.js?v=42";
-import { overviewModule } from "./overview.js?v=42";
-import { routineModule } from "./routine.js?v=42";
-import { inbodyModule } from "./inbody.js?v=42";
-import { plannerModule } from "./planner.js?v=42";
-import { lockModule } from "./lock.js?v=42";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=42";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=43";
+import { partsModule, PARTS } from "./parts.js?v=43";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=43";
+import { systemModule, TARGET } from "./system.js?v=43";
+import { coachModule } from "./coach.js?v=43";
+import { syncModule } from "./sync.js?v=43";
+import { assessModule } from "./assess.js?v=43";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=43";
+import { pushModule } from "./push.js?v=43";
+import { overviewModule } from "./overview.js?v=43";
+import { routineModule } from "./routine.js?v=43";
+import { inbodyModule } from "./inbody.js?v=43";
+import { plannerModule } from "./planner.js?v=43";
+import { lockModule } from "./lock.js?v=43";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=43";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -237,9 +237,9 @@ const qForm = q => `<h3>${q ? "ویرایش کار" : "کار تازه"}</h3><la
 const qRead = (f, s, q) => Object.assign(q, { t: f.get("t").trim(), s, xp: Math.max(5, Math.min(200, +f.get("xp") || 20)),
   date: f.get("rep") === "o" ? readJ(f, "qd") : "", time: /^\d{2}:\d{2}$/.test(f.get("tm") || "") ? f.get("tm") : "" });
 const goalCard = all => g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:${cv(g.s)}">
-    <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.when ? " · تا " + esc(g.when) : ""}</div></div><span class="pct num">${fa(p)}٪</span></div>
+    <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.end ? ` · ${fa(g.days || dbt(g.start || g.end, g.end))} روز · تا ${faDayJ(g.end)} · ${dbt(today(), g.end) >= 0 ? fa(dbt(today(), g.end)) + " روز مانده" : "زمانش گذشته"}` : g.when ? " · تا " + esc(g.when) : ""}</div>${g.why ? `<small class="gwhy">${esc(g.why)}</small>` : ""}</div><span class="pct num">${fa(p)}٪</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
-    <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}</span></li>`).join("")}</ul>
+    <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}${s.due ? `<small class="due${!s.ok && s.due < today() ? " late" : ""}">تا ${faDayJ(s.due)}</small>` : ""}</span></li>`).join("")}</ul>
     ${all ? `<form class="addstep" data-g="${g.id}"><input name="t" placeholder="قدم تازه…" autocomplete="off"><button class="btn ghost">افزودن</button></form>` : ""}
   </section>`; };
 function goals(all) {
@@ -247,7 +247,7 @@ function goals(all) {
   if (!all && !G.length) return "";
   return `<h2>اهداف ${all ? "" : "<small>در جریان</small>"}</h2>
   ${G.map(goalCard(all)).join("") || `<div class="empty">هدف بزرگت را بنویس و به قدم‌های کوچک بشکن.</div>`}
-  ${all ? `<button class="add" data-act="newg">+ هدف تازه</button>` : ""}`;
+  ${all ? `<button class="btn wide" data-coach="goGoals">مربی هدف‌ها را بچیند</button><button class="add" data-coach="paste">وارد کردن جواب مربی</button><button class="add" data-act="newg">+ هدف تازه</button>` : ""}`;
 }
 function me() {
   const L = S.log.slice(0, 14), top = Math.max(10, ...Object.values(S.stats));
@@ -391,8 +391,9 @@ document.addEventListener("click", e => {
   const a = t.dataset.act;
   if (a === "back") { dim = null; render(); top(); }
   if (a === "newq") sheet(qForm(null), t.dataset.k, (f, s) => { S.quests.push(qRead(f, s, { id: uid() })); });
-  if (a === "newg") sheet(`<h3>هدف تازه</h3><label>هدف</label><input name="t" required autocomplete="off">${seg}<label>تا کی؟ (اختیاری)</label><input name="when" placeholder="مثلاً پایان ۱۴۰۵">`, null,
-    (f, s) => { S.goals.push({ id: uid(), t: f.get("t").trim(), s, when: f.get("when").trim(), steps: [] }); });
+  if (a === "newg") sheet(`<h3>هدف تازه</h3><label>هدف</label><input name="t" required autocomplete="off">${seg}<label>مدت (روز)</label><input name="days" inputmode="numeric" value="30">`, null,
+    (f, s) => { const n = Math.max(1, Math.min(365, +String(f.get("days")).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)) || 30)), end = addD(today(), n);
+      S.goals.push({ id: uid(), t: f.get("t").trim(), s, start: today(), end, days: n, when: faFullJ(end), steps: [] }); });
   if (a === "weights") { const k = t.dataset.k, P = dimScore(S, k).parts;
     sheet(`<h3>وزن بخش‌های ${DIMS[k][0]}</h3><p class="hint">۰ یعنی این بخش در نمره حساب نشود.</p>${P.map(x => `<label>${esc(x.name)}</label><select name="w_${x.id}">${[0, 1, 2, 3].map(v => `<option value="${v}"${x.w === v ? " selected" : ""}>${fa(v)}</option>`).join("")}</select>`).join("")}`, null,
       f => { S.weights = S.weights || {}; for (const x of P) { const v = +f.get("w_" + x.id); if (v === 1) delete S.weights[x.id]; else S.weights[x.id] = v; } }); }
@@ -417,7 +418,7 @@ document.addEventListener("submit", e => {
   if (e.target.classList.contains("night")) { e.preventDefault(); body.submit(e.target); return; }
   const f = e.target.closest(".addstep,.addnote"); if (!f) return; e.preventDefault(); const v = f.t.value.trim(); if (!v) return;
   if (f.classList.contains("addnote")) { S.notes[f.dataset.k].push({ id: uid(), day: today(), t: v }); gain(5, f.dataset.k); }
-  else S.goals.find(g => g.id === f.dataset.g).steps.push({ id: uid(), t: v, ok: false });
+  else { const g = S.goals.find(g => g.id === f.dataset.g); g.steps.push({ id: uid(), t: v, ok: false, ...(g.end ? { due: g.end } : {}) }); }
   save(); render();
 });
 document.addEventListener("input", e => { if (assess.input(e)) return; parts.input(e); });

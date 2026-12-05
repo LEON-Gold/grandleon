@@ -10,8 +10,8 @@
 //   projects work projects with a deadline and their tasks
 //   text     writing that changes slowly (vision, values)
 // Data: S.parts[partId] (each kind's own shape, see blank()).
-import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=42";
-import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=42";
+import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=43";
+import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=43";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
 const money = n => Math.round(n).toLocaleString("fa-IR");

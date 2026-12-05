@@ -2,8 +2,8 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=42";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=42";
+import { dimScore } from "./score.js?v=43";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=43";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -59,7 +59,7 @@ export function coachModule(ctx) {
       },
       system: { streak: y.streak, tier: Math.min(3, Math.floor(y.streak / 7)) + 1, last7: (y.log || []).slice(0, 7), todayQuests: y.q.map(q => ({ t: q.t, done: q.done })) },
       myTasksToday: s.quests.filter(q => !q.date || q.date === t).map(q => ({ t: q.t, time: q.time || "", repeat: q.date ? "یک‌بار" : "هر روز", done: s.done.includes(q.id) })),
-      myTasksComing: s.quests.filter(q => q.date && q.date > t).map(q => ({ t: q.t, date: faFull(q.date) + "، " + weekday(q.date), time: q.time || "" })), goals: s.goals.map(g => ({ t: g.t, steps: g.steps.length, done: g.steps.filter(z => z.ok).length })),
+      myTasksComing: s.quests.filter(q => q.date && q.date > t).map(q => ({ t: q.t, date: faFull(q.date) + "، " + weekday(q.date), time: q.time || "" })), goals: s.goals.map(g => ({ id: g.id, dim: g.s, t: g.t, end: g.end ? faFull(g.end) : g.when || "", steps: g.steps.map(z => z.t + (z.ok ? " ✓" : "")) })),
       assessment: s.assess && s.assess.cur ? { date: faFull(s.assess.cur.day), byDimension: Object.fromEntries(Object.keys(DIMS_FA).map(k => { const r = s.assess.cur.res[k]; return [DIMS_FA[k], { score: r.s, weak: r.low, strong: r.high }]; })),
         measures: { ...s.assess.cur.res.body.extra, ...s.assess.cur.res.psyche.extra, ...s.assess.cur.res.work.extra, ...s.assess.cur.res.people.extra, ...s.assess.cur.res.meaning.extra }, screeningFlags: s.assess.cur.res.flags,
         history: (s.assess.hist || []).slice(-6) } : "هنوز ارزیابی نشده",
@@ -89,6 +89,32 @@ export function coachModule(ctx) {
     if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
     ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
   }
+  // «اهداف» by the coach (owner 2026-12-05: «بخش هدف رو هم مربی باید پر کنه؛ اهداف باید ساده و مشخص باشن و برای هر بخش مدت زمان هم
+  // تعیین کرده باشه»): one simple, measurable goal per dimension, each with its length in days and 3–5 steps with their own length
+  async function goGoals() {
+    const ask = `الان می‌خواهم «اهداف» من را بچینی. برای هر بخش زندگی‌ام (بدن، ذهن، روان، کار، پول، روابط، معنا، محیط و تفریح) یک هدف بساز، از روی همین داده‌ها (ارزیابی، چشم‌انداز، آنالیز بدن، دوره‌ها، پروژه‌ها، پول، آدم‌ها).
+- هدف ساده و مشخص: یک جمله‌ی کوتاه، با عدد و خط پایان روشن، که بشود گفت رسیدم یا نه (مثلاً «۶ کیلو چربی کم کنم» نه «سالم‌تر شوم»). شدنی، نه رؤیایی.
+- days: مدت هدف به روز (۱۴ تا ۱۸۰)، به اندازه‌ی واقعی همان کار.
+- برای هر هدف ۳ تا ۵ قدم ساده و پشت‌سرهم؛ هر قدم days خودش را دارد (چند روز از امروز تا آن قدم تمام شود؛ قدم آخر = days هدف).
+- اگر هدف یک بخش با یکی از «goals» فعلی من یکی است، id آن را در same بگذار تا همان به‌روز شود.
+- عدد یا چیزی از خودت نساز؛ اگر داده‌ی یک بخش کم است، هدف را کوچک و شروعی بگذار.
+شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","goals":[{"t":"","dim":"body|mind|psyche|work|money|people|meaning|life","why":"","days":60,"same":"","steps":[{"t":"","days":14}]}]}`;
+    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
+    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+  }
+  function applyGoals(L) {
+    const s = S(), t = today(); let n = 0;
+    for (const o of L) { if (!o || !o.t) continue;
+      const days = Math.max(7, Math.min(365, Math.round(+o.days) || 30)), k = DIMS_FA[o.dim] ? o.dim : "life", end = addDays(t, days);
+      const old = s.goals.find(g => g.id === o.same) || s.goals.find(g => g.t === String(o.t));
+      const steps = (o.steps || []).filter(z => z && z.t).slice(0, 6).map(z => { const was = old && old.steps.find(x => x.t === String(z.t));
+        return { id: was ? was.id : uid(), t: String(z.t), ok: was ? was.ok : false, due: addDays(t, Math.max(1, Math.min(days, Math.round(+z.days) || days))) }; });
+      const g = old || { id: uid() }; Object.assign(g, { t: String(o.t), s: k, why: String(o.why || ""), start: old && old.start || t, end, days, when: faFull(end), steps: steps.length ? steps : g.steps || [], ai: true });
+      if (!old) s.goals.push(g); n++; }
+    return n;
+  }
   let planFor = null;
   const open = () => { location.href = "https://claude.ai/new"; };
 
@@ -110,8 +136,9 @@ export function coachModule(ctx) {
     if (o.brief) y.brief = String(o.brief); if (o.focus) y.focus = String(o.focus);
     if (o.review) y.review = { day: t, t: String(o.review) };
     if (o.tomorrow) { y.notes = (y.notes || []).filter(n => n.day !== t); y.notes.push({ day: t, t: String(o.tomorrow) }); y.notes = y.notes.slice(-14); }
+    const ng = Array.isArray(o.goals) ? applyGoals(o.goals) : 0;
     let planned = 0; if (Array.isArray(o.plan) && o.plan.length) planned = ctx.planner.applyCoach(o.plan, planFor || undefined);
-    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
+    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(ng ? `هدف‌های مربی ثبت شد: ${ng.toLocaleString("fa-IR")} هدف با مدت و قدم‌ها` : planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
   }
   function paste() {
     ctx.sheet(`<h3>جواب مربی</h3><p class="hint">جواب Claude را کامل کپی کن و اینجا بگذار.</p><textarea name="r" rows="9" dir="auto" placeholder="اینجا paste کن"></textarea>`, f => {
@@ -119,5 +146,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, goPlan, paste, parse, apply };
+  return { go, goPlan, goGoals, paste, parse, apply };
 }

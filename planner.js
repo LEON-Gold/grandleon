@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=42";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=43";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
