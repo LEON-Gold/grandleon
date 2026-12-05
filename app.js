@@ -4,19 +4,19 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=32";
-import { partsModule } from "./parts.js?v=32";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=32";
-import { systemModule, TARGET } from "./system.js?v=32";
-import { coachModule } from "./coach.js?v=32";
-import { syncModule } from "./sync.js?v=32";
-import { assessModule } from "./assess.js?v=32";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=32";
-import { pushModule } from "./push.js?v=32";
-import { overviewModule } from "./overview.js?v=32";
-import { routineModule } from "./routine.js?v=32";
-import { plannerModule } from "./planner.js?v=32";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=32";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=33";
+import { partsModule } from "./parts.js?v=33";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=33";
+import { systemModule, TARGET } from "./system.js?v=33";
+import { coachModule } from "./coach.js?v=33";
+import { syncModule } from "./sync.js?v=33";
+import { assessModule } from "./assess.js?v=33";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=33";
+import { pushModule } from "./push.js?v=33";
+import { overviewModule } from "./overview.js?v=33";
+import { routineModule } from "./routine.js?v=33";
+import { plannerModule } from "./planner.js?v=33";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=33";
 fitViewport();
 
 const KEY = "grandleon.v1";

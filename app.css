@@ -723,3 +723,7 @@ html { overflow-x: clip !important; background: var(--bg); }
   .tabs button.on { background: #2A2A2D; } .tabs button.on::after { display: none; }
 }
 @media (min-width: 1024px) { .tabs { top: 12px !important; bottom: 12px !important; height: auto !important; transform: none !important; } #scr { padding-right: 124px !important; } }
+/* the owner's screenshots (2026-12-05): on a long page the bar sits right, on a short one («اهداف» when empty) iOS draws
+   the short viewport again and the bar rides up. So the page is never shorter than the full screen (vh/lvh are the full
+   screen there), plus one pixel so it always scrolls like a long page. */
+#scr { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); box-sizing: border-box; }
