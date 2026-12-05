@@ -707,3 +707,7 @@ h3 small { font-family: Vazirmatn, sans-serif; font-weight: 400; font-size: calc
 .planbtn { width: 100%; margin-top: 12px; }
 .brandbar b, .side-brand b { letter-spacing: 0; direction: rtl; text-align: right; font-size: calc(var(--k) * 1.15); font-weight: 800; }
 .brandbar small, .side-brand small { color: var(--mute); }
+/* iOS 26 short viewport (fx.js fitViewport): the undrawn strip under the page takes the bar's colour */
+html { background-color: #18181A; } body { background: var(--bg); }
+html.vgap .tabs { padding-bottom: 6px; border-radius: 24px 24px 0 0; }
+html.vgap .sheet .in { padding-bottom: 20px; }

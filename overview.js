@@ -4,8 +4,8 @@
 //  - Consistency Index: the last 30 days' completion, from the day logs; a day with no log inside the period counts as 0.
 //  - Growth Index: the weighted life score now against 30 days ago (or the first snapshot), in points.
 // The life score folds the eight dimensions into five categories with weights the owner can change (S.catW).
-import { dimScore, histAt, histFirst } from "./score.js";
-import { today, addDays, daysBetween } from "./jdate.js";
+import { dimScore, histAt, histFirst } from "./score.js?v=30";
+import { today, addDays, daysBetween } from "./jdate.js?v=30";
 
 export const CATS = [
   ["health", "سلامت و تناسب", ["body", "psyche"], 25],

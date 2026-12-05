@@ -44,10 +44,15 @@ export function countUp(root) {
 // above it. The real height is measured here and the shell, the bottom bar and the sheets are placed from the top with it.
 export function fitViewport() {
   const sa = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  // Seen on the owner's iPhone (2026-12-05): the page is drawn only down to innerHeight, about 59pt short of the screen;
+  // the strip below shows just the page's canvas colour. So the shell ends at innerHeight (everything stays visible) and
+  // when the strip is there (html.vgap) it takes the bottom bar's colour and the bar drops its own home-indicator padding,
+  // so bar + strip read as one bar down to the screen's edge.
   const set = () => {
-    const vv = window.visualViewport ? visualViewport.height : 0, port = innerHeight < innerWidth ? screen.width : screen.height;
-    const h = Math.round(sa && innerWidth < 1024 ? Math.max(innerHeight, vv, Math.min(port, screen.height)) : Math.max(innerHeight, vv));
+    const vv = window.visualViewport ? visualViewport.height : 0, h = Math.round(Math.max(innerHeight, vv));
+    const port = innerHeight < innerWidth ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height), gap = sa && innerWidth < 1024 ? port - h : 0;
     document.documentElement.style.setProperty("--app-h", h + "px");
+    document.documentElement.classList.toggle("vgap", gap > 20);
   };
   set(); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); addEventListener("orientationchange", () => setTimeout(set, 300)); addEventListener("pageshow", set); document.addEventListener("visibilitychange", () => document.hidden || setTimeout(set, 50));
   document.addEventListener("focusout", () => setTimeout(() => { scrollTo(0, 0); set(); }, 60)); // after the keyboard closes
