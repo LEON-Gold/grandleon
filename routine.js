@@ -4,8 +4,8 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=48";
-import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=48";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=49";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=49";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -146,7 +146,7 @@ export function routineModule(ctx) {
     const title = kind === "diet" ? "رژیم" : kind === "workout" ? "ورزش" : r.title;
     const supp = kind === "diet" ? suppHTML(d) : "";
     return `<div class="gymv"><button class="back" data-act="back-body">→ بدن</button>
-      <header><h1>${esc(title)}</h1>${kind ? `<p class="sub">${esc(r.title)} · از «روتین من»</p>` : r.sub ? `<p class="sub">${esc(r.sub)}</p>` : ""}
+      <header><h1>${esc(title)}</h1>${kind ? `<p class="sub">${esc(r.title)}</p>` : r.sub ? `<p class="sub">${esc(r.sub)}</p>` : ""}
         <p class="sub">${faFull(d)}، ${weekday(d)}${isT ? "، امروز" : ` · <button class="reset" data-rday="${t}" type="button">برگشت به امروز</button>`}</p></header>
       <div class="wk"><button class="iconbtn" data-rday="${addDays(d, -7)}" type="button" aria-label="هفته قبل">${ARR("m9 6 6 6-6 6")}</button>
         <div class="wkdays" role="group" aria-label="روزهای هفته">${wk.map(x => `<button type="button" data-rday="${x}" aria-pressed="${x === d}" class="${x === t ? "today" : ""}" aria-label="${weekday(x)} ${faDay(x)}"><small>${"یدسچپجش"[wdOf(x)]}</small><b>${faDay(x).split(" ")[0]}</b><i class="dot${ticked(x) ? "" : " none"}"></i></button>`).join("")}</div>
@@ -164,8 +164,8 @@ export function routineModule(ctx) {
       <p class="sub">تیک‌های هر روز جدا ذخیره می‌شوند${kind ? " و با «روتین روزانه» یکی‌اند" : ""}. روزهای قبل و بعد را از نوار تاریخ بالا ببین.</p>
       ${r.gym ? `<button class="add" data-rt="info">${kind === "diet" ? "توضیحات رژیم، منوها و مکمل‌ها" : kind === "workout" ? "توضیحات تمرین و حرکت‌های هفته" : "برنامه، توضیحات و قانون‌ها"} ›</button>` : ""}
       ${kind ? `<div class="two"><button class="add" data-sub="routine">کل روتین روزانه ›</button><button class="add" data-rt="plans">برنامه‌ها و PDF ›</button></div>` : `<button class="add" data-rt="add">+ قدم تازه برای ${esc(WDN[wd])}</button>
-      <div class="two">${r.gym ? "" : `<button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button>`}<button class="add" data-rt="gym">${r.src === "gym" ? "دوباره آوردن از «روتین من»" : "آوردن از «روتین من»"}</button></div>
-      ${r.src === "gym" ? tok() ? `<p class="sub">وصل به «روتین من» · هر بار که اپ باز شود خودش به‌روز می‌شود.</p><div class="two"><button class="add" data-rt="sync">الان به‌روز کن</button><button class="add" data-rt="unlink">قطع اتصال</button></div>` : `<p class="sub">به «روتین من» وصل نیست؛ با «دوباره آوردن» وصل شو تا خودش به‌روز شود.</p>` : ""}
+      ${r.gym ? "" : `<button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button>`}
+      <p class="sub">برنامه مال همین اپ است: هر قدم را بزن تا ساعت، متن یا توضیحش را عوض کنی.</p>
       <button class="add danger" data-rt="drop">پاک کردن روتین</button>`}</div>`;
   }
   // the supplements of the «رژیم» plan from «روتین من», ticked like the rest of the diet
@@ -321,19 +321,29 @@ export function routineModule(ctx) {
       if (r.status === 401) return ctx.toast("نام کاربری یا رمز درست نیست"); if (r.status === 429) return ctx.toast("چند بار اشتباه شد؛ ربع ساعت دیگر"); if (!r.ok) throw 0;
       const { token } = await r.json(), H = { Authorization: "Bearer " + token };
       const d = await (await fetch(GYM + "data", { headers: H })).json();
-      // stay linked (owner 2026-12-05: «زمان باشگاه و این‌ها رو هم تو تقویم باید بیاد از همون روتین من»): the session token
-      // (not the password) stays on this device only, and the plan is read again whenever the app opens
-      try { localStorage.setItem(TK, token); } catch {}
+      // read once and sign out (owner 2026-12-05: «به این برنامه میدم نه به روتین من»): from here the program is this app's own
+      fetch(GYM + "logout", { method: "POST", headers: H }).catch(() => {});
       const x = fromGym(d.data); if (!x) return ctx.toast("در «روتین من» هنوز برنامه‌ای نیست");
       const o = R() || {};
       ctx.S.routine = { ...x, src: "gym", at: Date.now(), log: mergeDays(o.log || {}, d.data.days), over: o.over || {}, extra: o.extra || {} }; view = today();
       const more = spreadGym(ctx.S, d.data, x);
-      ctx.save(); ctx.render(); ctx.toast("روتین آمد" + (more.length ? "؛ تنظیم شد: " + more.join("، ") : ": " + x.title));
+      own(); ctx.save(); ctx.render(); ctx.toast("روتین آمد" + (more.length ? "؛ تنظیم شد: " + more.join("، ") : ": " + x.title));
     } catch { ctx.toast("به سرور «روتین من» وصل نشد؛ دوباره امتحان کن"); }
   }
-  // read «روتین من» again (at most every 15 minutes) and apply it everywhere; silent unless it changed
+  // the program belongs to this app now (owner 2026-12-05: «حتماً نیاز نیست همه چی تو روتین من باشه… به این برنامه میدم نه
+  // به روتین من»): «روتین من» is not read again; an old link is closed once, and the names lose «روتین من»
+  function own() {
+    const k = tok(); if (k) { fetch(GYM + "logout", { method: "POST", headers: { Authorization: "Bearer " + k } }).catch(() => {}); try { localStorage.removeItem(TK); } catch {} }
+    const r = R(); if (!r || r.own) return false;
+    r.own = true; if (r.title === "روتین من") r.title = "روتین روزانه";
+    for (const K of [ctx.S.body.diet, ctx.S.body.workout]) for (const p of (K && K.plans) || []) if (p.src === "gym") {
+      p.title = String(p.title).replace(/رژیم «روتین من»/, "رژیم من").replace(/تمرین «روتین من»/, "تمرین من"); if (p.coach === "روتین من") p.coach = ""; }
+    ctx.save(); return true;
+  }
+  function refresh() { own(); return false; }
+  // (old) read «روتین من» again; no longer called
   let busy = false;
-  async function refresh(force) {
+  async function pull(force) {
     const r = R(), k = tok(); if (!k || !r || r.src !== "gym" || busy || (!force && Date.now() - (r.at || 0) < 15 * 60e3)) return false;
     busy = true;
     try {
@@ -351,7 +361,7 @@ export function routineModule(ctx) {
   function unlink() { const k = tok(); if (k) fetch(GYM + "logout", { method: "POST", headers: { Authorization: "Bearer " + k } }).catch(() => {}); try { localStorage.removeItem(TK); } catch {} ctx.toast("اتصال به «روتین من» قطع شد"); ctx.render(); }
   function blank() {
     const sl = ctx.S.body.sleep, b = (t, h, kind = "step", extra = {}) => ({ id: uid(), h, t, detail: "", kind, ex: null, menus: null, water: 0, ...extra });
-    ctx.S.routine = { title: "روتین من", src: "own", at: Date.now(), log: {}, days: [0, 1, 2, 3, 4, 5, 6].map(wd => ({ label: WDN[wd], steps: [
+    ctx.S.routine = { title: "روتین روزانه", src: "own", at: Date.now(), log: {}, days: [0, 1, 2, 3, 4, 5, 6].map(wd => ({ label: WDN[wd], steps: [
       b("بیدار شدن", sl.wake || "07:00"), b("صبحانه", "08:00", "meal"), b("ناهار", "13:30", "meal"), b("آب", "", "water", { water: 8 }), b("شام", "20:00", "meal"), b("خواب", sl.bed || "23:30")] })) };
     view = today(); ctx.save(); ctx.render(); ctx.toast("یک روتین ساده ساخته شد؛ هر قدم را با ⋯ عوض کن");
   }

@@ -4,8 +4,8 @@
 // (from the routine's «خواب» / «بیدار» times, else the sleep targets), and the untimed ones under it. Tapping any block
 // opens its time and length: «همیشه» writes it to where it comes from (the routine step on every day, the task, the class,
 // the sleep target) and the length to S.cal.dur; «فقط همین روز» keeps both for that date only (S.dayPlan / S.cal.day).
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=48";
-import { toM, toT, durOf } from "./planner.js?v=48";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=49";
+import { toM, toT, durOf } from "./planner.js?v=49";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
