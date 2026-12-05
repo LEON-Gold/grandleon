@@ -15,6 +15,7 @@ import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay
 import { pushModule } from "./push.js?v=38";
 import { overviewModule } from "./overview.js?v=38";
 import { routineModule } from "./routine.js?v=38";
+import { inbodyModule } from "./inbody.js?v=38";
 import { plannerModule } from "./planner.js?v=38";
 import { lockModule } from "./lock.js?v=38";
 import { enter, pullToRefresh, fitViewport } from "./fx.js?v=38";
@@ -170,7 +171,7 @@ function dimPage(k) {
     <div class="chips"><span class="chip">بخش‌های دارای داده <b>${fa(sc.cover)} از ${fa(sc.n)}</b></span>${F && F0 && F !== F0 ? `<span class="chip">از شروع <b>${(F - F0 >= 0 ? "+" : "−") + fa(Math.abs(Math.round((F - F0) * 10) / 10))}</b></span>` : ""}</div></section>
   ${breakdown(k, sc)}
 
-  ${k === "body" ? routine.card() + body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
+  ${k === "body" ? routine.card() + inbody.card() + body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
 
   <h2>مسیر <small>${pathOf(k).length ? "از " + faDay(pathOf(k)[0][0]) : ""}</small></h2>
   <section class="card">${line(k)}</section>
@@ -289,7 +290,7 @@ const sys = systemModule({
 });
 // the coach in the owner's Claude app (coach.js)
 const coach = coachModule({
-  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
@@ -305,6 +306,12 @@ const assess = assessModule({
 const routine = routineModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+});
+// «آنالیز بدن» (inbody.js): body-composition tests
+const inbody = inbodyModule({
+  get S() { return S; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+  go: () => { tab = "dims"; dim = "body"; sub = "inbody"; render(); top(); },
 });
 const planner = plannerModule({
   get S() { return S; }, get sys() { return sys; }, get push() { return push; }, get coach() { return coach; }, routine,
@@ -330,7 +337,7 @@ function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
-    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
@@ -358,6 +365,7 @@ document.addEventListener("click", e => {
   if (push.click(e.target)) return;
   if (planner.click(e.target)) return;
   if (routine.click(e.target)) return;
+  if (inbody.click(e.target)) return;
   if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;
@@ -439,7 +447,7 @@ function hashSeed() {
   try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
 // «ورود» (lock.js): the six-digit door in front of everything
-const lock = lockModule({ get S() { return S; }, save: () => save(), toast: t => toast(t), opened: () => { lastTab = ""; render(); } });
-lock.gate();
+const lock = lockModule({ get S() { return S; }, save: () => save(), toast: t => toast(t), opened: () => { lastTab = ""; render(); inbody.importHash(); } });
+lock.gate(); if (!document.getElementById("lock")) inbody.importHash();
 seed().then(() => sync.start());
 pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });

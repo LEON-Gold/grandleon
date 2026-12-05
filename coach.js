@@ -55,6 +55,7 @@ export function coachModule(ctx) {
       lastNotes: (y.notes || []).slice(-3),
       focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
+      bodyComposition: ctx.inbody ? ctx.inbody.forCoach() : "",
       routineToday: ctx.routine.stepsOn(t).map(x => ({ t: x.t, time: x.time, done: x.ok })),
     };
   }
