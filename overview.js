@@ -4,8 +4,8 @@
 //  - Consistency Index: the last 30 days' completion, from the day logs; a day with no log inside the period counts as 0.
 //  - Growth Index: the weighted life score now against 30 days ago (or the first snapshot), in points.
 // The life score folds the eight dimensions into five categories with weights the owner can change (S.catW).
-import { dimScore, histAt, histFirst } from "./score.js?v=43";
-import { today, addDays, daysBetween } from "./jdate.js?v=43";
+import { dimScore, histAt, histFirst } from "./score.js?v=44";
+import { today, addDays, daysBetween } from "./jdate.js?v=44";
 
 export const CATS = [
   ["health", "سلامت و تناسب", ["body", "psyche"], 25],
@@ -176,7 +176,7 @@ export function overviewModule(ctx) {
         <div class="tile wide"><b class="num">${ft >= 60 ? (ft >= 3600 ? fa(Math.floor(ft / 3600)) + ":" + String(Math.floor(ft / 60) % 60).padStart(2, "0").replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]) : fa(Math.floor(ft / 60))) : "۰"}</b><small>${ft >= 3600 ? "ساعت" : "دقیقه"} تمرکز امروز</small></div>
       </div>
 
-      <section class="card b-week"><div class="ch"><h2>برنامه‌ی هفته</h2><button class="linkb" data-tab="today">همه ←</button></div>
+      <section class="card b-week"><div class="ch"><h2>برنامه‌ی هفته</h2><button class="linkb" data-tab="cal">تقویم ←</button></div>
         <div class="days">${wk.map(d => { const n = tasksOn(d).length, [, , dd] = ctx.g2j(d); return `<button class="day${d === d0 ? " on" : ""}${d === t ? " today" : ""}" data-ovday="${d}"><small>${"یدسچپجش"[new Date(d + "T12:00").getDay()]}</small><b class="num">${fa(dd)}</b>${n ? `<i></i>` : ""}</button>`; }).join("")}</div>
         ${timeline(d0)}
         <div class="two"><button class="add" data-pl="today">امروز را بچین</button><button class="add" data-pl="tomorrow">فردا را بچین</button></div></section>

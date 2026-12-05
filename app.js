@@ -4,21 +4,22 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=43";
-import { partsModule, PARTS } from "./parts.js?v=43";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=43";
-import { systemModule, TARGET } from "./system.js?v=43";
-import { coachModule } from "./coach.js?v=43";
-import { syncModule } from "./sync.js?v=43";
-import { assessModule } from "./assess.js?v=43";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=43";
-import { pushModule } from "./push.js?v=43";
-import { overviewModule } from "./overview.js?v=43";
-import { routineModule } from "./routine.js?v=43";
-import { inbodyModule } from "./inbody.js?v=43";
-import { plannerModule } from "./planner.js?v=43";
-import { lockModule } from "./lock.js?v=43";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=43";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=44";
+import { partsModule, PARTS } from "./parts.js?v=44";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=44";
+import { systemModule, TARGET } from "./system.js?v=44";
+import { coachModule } from "./coach.js?v=44";
+import { syncModule } from "./sync.js?v=44";
+import { assessModule } from "./assess.js?v=44";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=44";
+import { pushModule } from "./push.js?v=44";
+import { overviewModule } from "./overview.js?v=44";
+import { routineModule } from "./routine.js?v=44";
+import { inbodyModule } from "./inbody.js?v=44";
+import { calendarModule } from "./calendar.js?v=44";
+import { plannerModule } from "./planner.js?v=44";
+import { lockModule } from "./lock.js?v=44";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=44";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -313,6 +314,11 @@ const inbody = inbodyModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
   go: () => { tab = "dims"; dim = "body"; sub = "inbody"; render(); top(); },
 });
+// «تقویم» (calendar.js): the day on a 24-hour line, every block editable
+const cal = calendarModule({
+  get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), save: () => save(), render: () => render(), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+});
 const planner = plannerModule({
   get S() { return S; }, get sys() { return sys; }, get push() { return push; }, get coach() { return coach; }, routine,
   save: () => save(), render: () => render(), toast: t => toast(t),
@@ -337,8 +343,8 @@ function render() {
   { const w = PARTS.body.find(p => p.id === "body.water"); if (w) w.target = (S.body && S.body.waterGoal) || 8; } // the water goal from «روتین من»
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
-  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
-    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + `<button class="add" data-tab="cal">تقویم روز ›</button>` + sys.panel(DIMS, cv) + quests() + goals(false)
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : tab === "cal" ? cal.page() : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
@@ -365,6 +371,7 @@ document.addEventListener("click", e => {
   if (qd) { if (confirm("این کار حذف شود؟")) { S.quests = S.quests.filter(x => x.id !== qd.dataset.qdel); S.done = S.done.filter(x => x !== qd.dataset.qdel); $("#sheet").hidden = true; save(); render(); } return; }
   if (push.click(e.target)) return;
   if (planner.click(e.target)) return;
+  if (cal.click(e.target)) return;
   if (routine.click(e.target)) return;
   if (inbody.click(e.target)) return;
   if (ov.click(e.target)) return;
@@ -377,7 +384,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
   if (b && body.click(b)) return;
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; assessOn = false; render(); top(); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; dim = null; sub = null; assessOn = false; if (tab === "cal") cal.open(); render(); top(); if (tab === "cal") setTimeout(cal.scrollIn, 30); return; }
   if (t.dataset.dim) { tab = "dims"; dim = t.dataset.dim; sub = null; render(); top(); return; }
   if (t.dataset.score) { const L = S.scores[dim], v = +t.dataset.score, d = today();
     if (L.length && L[L.length - 1][0] === d) L[L.length - 1][1] = v; else { L.push([d, v]); gain(10, null); }

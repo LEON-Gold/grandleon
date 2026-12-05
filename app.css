@@ -861,3 +861,46 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .gymv .wkdays button { width: 100%; min-height: 52px; justify-content: center; }
 .goal .gwhy { display: block; color: var(--mute); font-size: calc(var(--k) * .74); margin-top: 4px; }
 .goal .steps .due { display: block; color: var(--mute); font-size: calc(var(--k) * .68); margin-top: 1px; } .goal .steps .due.late { color: var(--bad); }
+/* the home grid never grows wider than the screen: a track's minimum is 0, not its widest child (2026-12-05 iPhone screenshot) */
+.bento { grid-template-columns: minmax(0, 1fr); } .bento > * { min-width: 0; }
+@media (min-width: 768px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .bento { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* ==== «تقویم» (calendar.js) ==== */
+.calv { display: grid; gap: 12px; }
+.calv header { position: static; background: none; border: 0; padding: 0; margin: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.calv h1 { font-size: 1.45rem; font-weight: 800; margin: 0; color: var(--text); }
+.calv .sub { color: var(--mute); margin: 0; font-size: .9rem; background: none; border: 0; padding: 0; display: block; width: auto; }
+.calv .reset { font-size: .85rem; background: none; border: 0; color: var(--mute); text-decoration: underline; cursor: pointer; padding: 6px 0; font-family: inherit; }
+.calv .wk { display: flex; align-items: center; gap: 6px; }
+.calv .iconbtn { width: 32px; height: 52px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); display: grid; place-items: center; flex: none; padding: 0; cursor: pointer; }
+.calv .iconbtn svg { width: 20px; height: 20px; }
+.calv .wkdays { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.calv .wkdays button { width: 100%; min-height: 52px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 5px 0 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.35; font-family: inherit; cursor: pointer; }
+.calv .wkdays small { font-size: .72rem; color: var(--mute); } .calv .wkdays b { font-size: 1rem; }
+.calv .wkdays button.today { border-color: #D4AF6A; } .calv .wkdays button.today b { color: #D4AF6A; }
+.calv .wkdays button[aria-pressed="true"] { background: #D4AF6A; border-color: #D4AF6A; } .calv .wkdays button[aria-pressed="true"] small, .calv .wkdays button[aria-pressed="true"] b { color: #141414; }
+.calv .wkdays .dot { width: 5px; height: 5px; border-radius: 50%; background: #D4AF6A; margin-top: 2px; } .calv .wkdays .dot.none { background: transparent; }
+.calv .wkdays button[aria-pressed="true"] .dot:not(.none) { background: #141414; }
+.calv .hint { margin: 0; }
+.calv .cu { display: flex; flex-wrap: wrap; gap: 6px; }
+.calv .cpill { border: 1px solid var(--line); border-inline-start: 3px solid var(--c); background: var(--card); color: var(--text); border-radius: 10px; padding: 8px 10px; font-family: inherit; font-size: .85rem; text-align: start; cursor: pointer; min-height: 44px; }
+.calv .cpill small { color: var(--mute); margin-inline-start: 4px; } .calv .cpill.ok { opacity: .6; }
+.calv .cgrid { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.calv .ch { position: absolute; inset-inline: 0; height: 56px; border-top: 1px solid var(--line); }
+.calv .ch:first-child { border-top: 0; }
+.calv .ch span { position: absolute; inset-inline-start: 8px; top: 3px; font-size: .7rem; color: var(--mute); font-variant-numeric: tabular-nums; }
+.calv .cblocks { position: absolute; top: 0; bottom: 0; inset-inline-start: 52px; inset-inline-end: 4px; }
+.calv .cb { position: absolute; display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; overflow: hidden; text-align: start; border: 0; border-inline-start: 3px solid var(--c, #D4AF6A); background: color-mix(in srgb, var(--c, #D4AF6A) 16%, #1d1d20); color: var(--text); border-radius: 8px; padding: 4px 8px; font-family: inherit; cursor: pointer; }
+.calv .cb b { font-size: .82rem; font-weight: 700; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.calv .cb small { font-size: .7rem; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.calv .cb.ok { opacity: .55; } .calv .cb.ok b { text-decoration: line-through; }
+.calv .cb.wo { background: color-mix(in srgb, #D4AF6A 22%, #1d1d20); border-inline-start-color: #D4AF6A; }
+.calv .cb.sleep { background: repeating-linear-gradient(135deg, #17171c 0 8px, #1b1b22 8px 16px); border-inline-start-color: #7b7fb0; z-index: 0; }
+.calv .cb:not(.sleep) { z-index: 1; }
+.calv .cnow { position: absolute; inset-inline: 0; height: 2px; background: var(--bad); z-index: 2; pointer-events: none; }
+.calv .cnow::before { content: ""; position: absolute; inset-inline-start: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.durq { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.durq button { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-family: inherit; font-size: .85rem; cursor: pointer; }
+.durq button.on { background: var(--g-soft); border-color: #D4AF6A; color: #E2C285; }
+.calv .cb.sm { flex-direction: row; align-items: center; gap: 6px; padding: 2px 8px; }
+.calv .cb.sm b { flex: 0 1 auto; } .calv .cb.sm small { flex: 1 1 0; min-width: 0; }

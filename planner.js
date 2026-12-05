@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=43";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=44";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -29,15 +29,18 @@ export function plannerModule(ctx) {
   // ---- the day's agenda: everything with its time (own time, else the accepted plan's) ----
   function agenda(d) {
     const s = S(), t = today(), y = ctx.sys.state(), L = [];
-    for (const q of s.quests) if (!q.date || q.date === d) L.push({ id: q.id, t: q.t, k: q.s, time: q.time || planned(d, q.id), own: !!q.time, ok: d === t && s.done.includes(q.id), src: "q" });
+    for (const q of s.quests) if (!q.date || q.date === d) L.push({ id: q.id, t: q.t, k: q.s, time: planned(d, q.id) || q.time || "", own: !!q.time, ok: d === t && s.done.includes(q.id), src: "q" });
     if (d === t) for (const q of y.q) if (!q.pen) L.push({ id: "s:" + q.id, t: q.t, k: q.k, time: q.time || planned(d, "s:" + q.id), own: !!q.time, ok: !!q.done, sys: true, src: "s" });
-    for (const r of ctx.routine.stepsOn(d)) L.push({ ...r, own: !!r.time, src: "r" });
+    for (const r of ctx.routine.stepsOn(d)) { const tm = planned(d, r.id) || r.time; L.push({ ...r, time: tm, own: !!tm, src: "r" }); }
     // courses: every class day between start and end, and the start day itself (parts.js schedule)
     const C = ((s.parts || {})["mind.courses"] || {}).items || [];
     for (const c of C) if (c.start && c.status !== "تمام شد" && d >= c.start && (!c.end || d <= c.end)) {
       const wd = new Date(d + "T12:00").getDay(), cls = (c.days || []).includes(wd);
-      if (cls || d === c.start) L.push({ id: "c:" + c.id, t: (cls ? "کلاس «" : "شروع دوره‌ی «") + c.t + "»", k: "mind", time: c.time || "", own: !!c.time, dur: c.dur || 90, ok: false, src: "c" });
+      if (cls || d === c.start) L.push({ id: "c:" + c.id, t: (cls ? "کلاس «" : "شروع دوره‌ی «") + c.t + "»", k: "mind", time: planned(d, "c:" + c.id) || c.time || "", own: !!(planned(d, "c:" + c.id) || c.time), dur: c.dur || 90, ok: false, src: "c" });
     }
+    // lengths set on «تقویم» (calendar.js): this date's first, then the item's own
+    const cal = s.cal || {}, dd = (cal.day || {})[d] || {}, cd = cal.dur || {};
+    for (const x of L) { const m = dd[x.id] || cd[x.id]; if (m) x.dur = m; }
     return L;
   }
 

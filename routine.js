@@ -4,7 +4,7 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=43";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=44";
 
 const GYM = "https://api.leongold.net/api/gym/";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -105,7 +105,7 @@ export function routineModule(ctx) {
   function stepsOn(d) {
     const D = dayOf(d); if (!D) return [];
     const r = R().log[d];
-    return D.steps.map(s => ({ id: "r:" + s.id, rid: s.id, t: s.t, time: s.h, k: "body", kind: s.kind, ok: isDone(s, r), dur: s.kind === "workout" ? Math.max(45, Math.min(120, (s.ex || []).length * 6)) : s.kind === "meal" ? 30 : 15 }));
+    return D.steps.map(s => ({ id: "r:" + s.id, rid: s.id, t: s.t, time: s.h, k: "body", kind: s.kind, ok: isDone(s, r), dur: s.kind === "workout" ? Math.max(45, Math.min(120, (s.ex || []).length * 6)) : s.kind === "meal" || isMeal(s) ? 30 : 15 }));
   }
 
   // ---- the card on «بدن» ----
