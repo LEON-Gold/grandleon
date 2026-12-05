@@ -4,7 +4,8 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=45";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=46";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=46";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -27,31 +28,22 @@ const blankDay = wd => ({ label: WDN[wd], steps: [] });
 export function fromGym(data) {
   const p = data && data.plans && (data.plans[data.active] || data.plans.custom || data.plans.generated);
   if (!p) return null;
-  const isTrain = k => p.byDay ? (p.byDay[k] || []).some(s => s.workout) : k !== "rest";
-  const stepsOf = (k, wd) => { if (p.byDay) return p.byDay[k] || []; const tr = isTrain(k), friRest = wd === 5 && !tr;
-    return (p.steps || []).filter(s => (!s.on || (s.on === "train") === tr) && (!s.when || (s.when === "friRest") === friRest)); };
-  const menus = cat => { const m = data.diet && data.diet.menus && data.diet.menus[cat]; return (m && m.length ? m : (p.menus && p.menus[cat])) || []; };
-  const label = k => { const d = (p.dayKeys || []).find(x => String(x[0]) === String(k)); return d ? d[1] + (d[2] ? " · " + d[2] : "") : ""; };
-  const days = [0, 1, 2, 3, 4, 5, 6].map(wd => {
-    const k = String((p.week || [])[wd] ?? "rest");
-    return { label: label(k) || WDN[wd], steps: stepsOf(k, wd).map(s => {
-      const w = s.workout ? (p.workouts || {})[s.workout === true ? k : s.workout] : null;
-      const t = w ? String(s.t || "").replace("{name}", w.name || "").replace("{ord}", ORD[+k] || k) : String(s.t || "");
-      const ex = w ? [{ n: "گرم کردن", r: w.warm || "" }, ...(w.ex || []), { n: "سرد کردن", r: w.cool || "" }]
-        .flatMap(e => e.g ? (e.items || []).map(x => ({ n: x.n, r: x.r || "", d: x.d || "", g: e.g })) : [{ n: e.n, r: e.r || "", d: e.d || "" }]).map(e => ({ id: uid(), ...e })) : null;
-      return { id: String(s.id || uid()), h: hhmm(s.h), t: t.trim(), detail: String(s.detail || ""), kind: w ? "workout" : s.menu ? "meal" : s.water ? "water" : "step",
-        ex, menus: s.menu ? menus(s.menu).map(m => [String(m[0]), String(m[1] || "")]) : null, water: s.water ? (typeof s.water === "number" ? s.water : p.water || 8) : 0 };
-    }) };
-  });
-  return { title: String(p.title || "روتین من"), sub: String(p.subtitle || ""), days };
+  const D = data.diet || {}, T = data.train || {};
+  const G = { plan: p, menus: D.menus || {}, dietText: String(D.text || ""), kcal: +D.kcal || 0, trainText: String(T.text || ""), supps: Array.isArray(data.supps) ? data.supps : [] };
+  const t0 = today(), days = [0, 1, 2, 3, 4, 5, 6].map(wd => { const x = gymDay(G, addDays(t0, (wd - wdOf(t0) + 7) % 7), null); return { label: x.label || WDN[wd], steps: x.steps }; });
+  return { title: String(p.title || "روتین من"), sub: String(p.subtitle || ""), days, gym: G };
+}
+// «روتین من»'s own ticks: each date's record comes over when it is newer than the one here
+function mergeDays(log, days) {
+  for (const [d, r] of Object.entries(days || {})) { if (!r || typeof r !== "object") continue; const o = log[d];
+    if (!o || (+r._t || 0) > (+o._t || 0)) log[d] = JSON.parse(JSON.stringify({ done: {}, menu: {}, ex: {}, water: 0, ...r })); }
+  return log;
 }
 
 // the rest of «روتین من» into the other parts (owner 2026-12-05: «وقتی برنامه رو از روتین من می‌گیره باید هر بخش رو تنظیم کنه:
 // رژیم، ورزش، آب، بادی»): the meals (+ supplements) become the «رژیم» plan, each workout a day of the «ورزش» plan, the water
 // step the daily water goal, the wake/sleep steps the sleep targets, the profile (height, age, goal weight) and every body
 // measurement «آنالیز بدن» tests and «وزن» entries. Plans brought in before are updated in place (ticks are kept).
-const SUPP_WHEN = { wake: "ناشتا بعد از بیدار شدن", breakfast: "با صبحانه", pre: "قبل از تمرین", post: "بعد از تمرین", lunch: "با ناهار", snack: "با میان‌وعده‌ی عصر", dinner: "با شام", bed: "قبل از خواب" };
-const SUPP_DAYS = { train: "روزهای تمرین", rest: "روزهای استراحت" };
 const WEEK = [6, 0, 1, 2, 3, 4, 5];
 export function spreadGym(S, data, x) {
   const B = S.body, out = [], t0 = today();
@@ -99,7 +91,14 @@ export function spreadGym(S, data, x) {
 export function routineModule(ctx) {
   const R = () => ctx.S.routine;
   let view = null; // the date open on the routine page
-  const dayOf = d => R() && R().days ? R().days[wdOf(d)] : null;
+  // a date: «روتین من»'s rules for a plan from there (with this app's own changes on top), else the weekday's template
+  function dayOf(d) {
+    const r = R(); if (!r) return null;
+    if (!r.gym) return r.days ? r.days[wdOf(d)] : null;
+    const D = gymDay(r.gym, d, r.log[d]), O = r.over || {};
+    D.steps = D.steps.filter(s => !(O[s.id] && O[s.id].hidden)).map(s => O[s.id] ? { ...s, ...O[s.id] } : s).concat(((r.extra || {})[wdOf(d)] || []).map(s => ({ ...s })));
+    return D;
+  }
   const rec = d => (R().log[d] = R().log[d] || { done: {}, ex: {}, menu: {}, water: 0 });
   const isDone = (s, r) => !r ? false : s.kind === "water" ? r.water >= s.water : s.kind === "workout" && s.ex && s.ex.length ? s.ex.every(e => r.ex[e.id]) : !!r.done[s.id];
   // a date's steps, for the home timeline, the reminders and the planner
@@ -111,7 +110,7 @@ export function routineModule(ctx) {
 
   // ---- the card on «بدن» ----
   function card() {
-    classic = false;
+    classic = false; info = false;
     const r = R(), t = today(), L = r ? stepsOn(t) : [];
     const n = L.filter(x => x.ok).length, nxt = L.filter(x => !x.ok && x.time).sort((a, b) => a.time.localeCompare(b.time))[0];
     return `<div class="subs"><button class="sub" data-sub="routine" style="--c:var(--d-body)"><b>روتین روزانه</b><small>${r ? `${esc(r.title)} · امروز ${fa(n)} از ${fa(L.length)}${nxt ? " · بعدی " + faT(nxt.time) + " " + esc(nxt.t) : ""}` : "باشگاه، وعده‌ها، آب و خواب با ساعت"}</small><i>›</i></button></div>`;
@@ -126,13 +125,14 @@ export function routineModule(ctx) {
   const pick = kind => s => !kind || (kind === "diet" ? isMeal(s) : s.kind === "workout");
   const has = kind => !!(R() && R().src === "gym" && R().days.some(D => D.steps.some(pick(kind))));
   const ARR = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  let pageKind = "", classic = false;
+  let pageKind = "", classic = false, info = false;
   function page(kind = "") {
     const r = R(), t = today();
     if (!r) return `<button class="back" data-act="back-body">→ بدن</button><h2>روتین روزانه</h2>
       <section class="card"><p>همه‌ی کارهای ثابت روزت با ساعت: بیدار شدن، وعده‌ها و منوی هر کدام، باشگاه با تک‌تک حرکت‌ها، آب و خواب. هر روز تیک می‌خورند، روی خانه سر ساعتشان می‌نشینند و یادآور گوشی برایشان می‌آید.</p>
         <button class="btn wide" data-rt="gym">آوردن از «روتین من»</button><button class="add" data-rt="blank">خودم از صفر می‌سازم</button></section>`;
     pageKind = kind;
+    if (info && r.gym) return infoPage(kind);
     if (!view || view < addDays(t, -60)) view = t;
     const d = view, D = dayOf(d), g = rec(d), wd = wdOf(d), sat = addDays(d, -((wd + 1) % 7)), wk = Array.from({ length: 7 }, (_, i) => addDays(sat, i));
     const steps = D.steps.filter(pick(kind)).slice().sort((a, b) => (a.h || "99").localeCompare(b.h || "99")), done = steps.filter(s => isDone(s, g)).length;
@@ -146,13 +146,20 @@ export function routineModule(ctx) {
       <div class="wk"><button class="iconbtn" data-rday="${addDays(d, -7)}" type="button" aria-label="هفته قبل">${ARR("m9 6 6 6-6 6")}</button>
         <div class="wkdays" role="group" aria-label="روزهای هفته">${wk.map(x => `<button type="button" data-rday="${x}" aria-pressed="${x === d}" class="${x === t ? "today" : ""}" aria-label="${weekday(x)} ${faDay(x)}"><small>${"یدسچپجش"[wdOf(x)]}</small><b>${faDay(x).split(" ")[0]}</b><i class="dot${ticked(x) ? "" : " none"}"></i></button>`).join("")}</div>
         <button class="iconbtn" data-rday="${addDays(d, 7)}" type="button" aria-label="هفته بعد">${ARR("m15 6-6 6 6 6")}</button></div>
-      <div><div class="sub" style="font-size:.8rem;margin-bottom:4px">برنامه ${thisDay}:</div><div class="gdays"><button type="button" aria-pressed="true">${esc(D.label)}</button></div></div>
+      ${r.gym && g.skip ? `<section class="note"><b>${thisDay} به‌جای باشگاه استراحت</b><div>دلیل: ${esc(g.skip.reason)}${g.skip.note ? "، " + esc(g.skip.note) : ""}</div>
+        <div class="sub">${g.skip.to ? `جلسه رفت به ${weekday(g.skip.to)} ${faDay(g.skip.to)}.` : "جلسه به روز دیگری منتقل نشد."}</div>${d < t ? "" : `<button class="reset" data-rt="unskip" type="button">برگرداندن؛ ${thisDay} می‌روم</button>`}</section>` : ""}
+      ${r.gym && g.moved && R().log[g.moved.from] ? `<section class="note gold"><b>جلسه‌ی باشگاه ${weekday(g.moved.from)} ${faDay(g.moved.from)} به ${thisDay} منتقل شده</b><div class="sub">دلیل: ${esc(g.moved.reason)}</div></section>` : ""}
+      <div><div class="sub" style="font-size:.8rem;margin-bottom:4px">برنامه ${thisDay}:</div><div class="gdays" role="group" aria-label="برنامه‌ی این روز">${r.gym && (r.gym.plan.dayKeys || []).length
+        ? r.gym.plan.dayKeys.map(([dk, l, sub]) => `<button type="button" data-rkey="${esc(dk)}" aria-pressed="${String(dk) === String(D.key)}">${esc(l)}${sub ? ` <small>${esc(sub)}</small>` : ""}</button>`).join("")
+        : `<button type="button" aria-pressed="true">${esc(D.label)}</button>`}</div></div>
       <div class="gbar"><div class="progress" aria-hidden="true"><i style="width:${steps.length ? done / steps.length * 100 : 0}%"></i></div><span class="count">${fa(done)} از ${fa(steps.length)} انجام شد</span><button class="reset" data-rt="reset" type="button">شروع دوباره ${thisDay}</button></div>
+      ${r.gym && D.train && !g.skip && d >= t && kind !== "diet" ? `<button class="btn ghost" data-rt="skip" type="button">${thisDay} نمی‌رسم بروم باشگاه</button>` : ""}
       <div class="timeline">${steps.map(s => stepHTML(s, g)).join("") || `<div class="step"><span></span><div class="detail">${kind === "workout" ? thisDay + " روز استراحت است." : "این روز قدمی ندارد."}</div></div>`}</div>
       ${supp}
       <p class="sub">تیک‌های هر روز جدا ذخیره می‌شوند${kind ? " و با «روتین روزانه» یکی‌اند" : ""}. روزهای قبل و بعد را از نوار تاریخ بالا ببین.</p>
+      ${r.gym ? `<button class="add" data-rt="info">${kind === "diet" ? "توضیحات رژیم، منوها و مکمل‌ها" : kind === "workout" ? "توضیحات تمرین و حرکت‌های هفته" : "برنامه، توضیحات و قانون‌ها"} ›</button>` : ""}
       ${kind ? `<div class="two"><button class="add" data-sub="routine">کل روتین روزانه ›</button><button class="add" data-rt="plans">برنامه‌ها و PDF ›</button></div>` : `<button class="add" data-rt="add">+ قدم تازه برای ${esc(WDN[wd])}</button>
-      <div class="two"><button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button><button class="add" data-rt="gym">${r.src === "gym" ? "دوباره آوردن از «روتین من»" : "آوردن از «روتین من»"}</button></div>
+      <div class="two">${r.gym ? "" : `<button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button>`}<button class="add" data-rt="gym">${r.src === "gym" ? "دوباره آوردن از «روتین من»" : "آوردن از «روتین من»"}</button></div>
       ${r.src === "gym" ? tok() ? `<p class="sub">وصل به «روتین من» · هر بار که اپ باز شود خودش به‌روز می‌شود.</p><div class="two"><button class="add" data-rt="sync">الان به‌روز کن</button><button class="add" data-rt="unlink">قطع اتصال</button></div>` : `<p class="sub">به «روتین من» وصل نیست؛ با «دوباره آوردن» وصل شو تا خودش به‌روز شود.</p>` : ""}
       <button class="add danger" data-rt="drop">پاک کردن روتین</button>`}</div>`;
   }
@@ -166,17 +173,71 @@ export function routineModule(ctx) {
   function stepHTML(s, g) {
     const ok = isDone(s, g);
     let h = `<div class="step${ok ? " done" : ""}"><button type="button" class="tick" data-rtick="${s.id}" aria-label="انجام شد: ${esc(s.t)}" aria-pressed="${ok}">${ok ? "✓" : ""}</button><div style="min-width:0">
-      <div class="title">${s.h ? `<span class="hour">${faT(s.h)}</span>` : ""}${esc(s.t)}<button class="qe" data-redit="${s.id}" aria-label="ویرایش" type="button">⋯</button></div>${s.detail ? `<div class="detail">${esc(s.detail)}</div>` : ""}`;
+      <div class="title">${s.h ? `<span class="hour">${faT(s.h)}</span>` : ""}${esc(s.t)}${s.tag ? `<span class="tag">${esc(s.tag)}</span>` : ""}${s.warn ? `<span class="tag warn">${esc(s.warn)}</span>` : ""}<button class="qe" data-redit="${s.id}" aria-label="ویرایش" type="button">⋯</button></div>${s.detail ? `<div class="detail">${esc(s.detail)}</div>` : ""}`;
     if (s.menus && s.menus.length) { const sel = g.menu[s.id];
       h += `<div class="chips">${s.menus.map((m, i) => `<button type="button" class="chip" data-rmenu="${s.id}" data-i="${i}" aria-pressed="${sel === i}">${esc(m[0])}</button>`).join("")}</div>`
         + (sel != null && s.menus[sel] ? `<div class="menu-detail">${esc(s.menus[sel][1])}</div>` : `<div class="detail">یک منو را انتخاب کن تا مقدارهایش را ببینی.</div>`); }
+    if (s.cheat && R().gym && R().gym.plan.cheatHtml) h += `<div class="cheat">${clean(R().gym.plan.cheatHtml)}</div>`;
     if (s.kind === "workout" && s.ex) {
-      const n = s.ex.filter(e => g.ex[e.id]).length, one = e => `<div class="exrow${g.ex[e.id] ? " exdone" : ""}"><button type="button" class="extick" data-rex="${s.id}" data-e="${e.id}" aria-label="انجام شد: ${esc(e.n)}">${g.ex[e.id] ? "✓" : ""}</button><div><span class="name">${esc(e.n)}</span> <span class="reps">${esc(faT(e.r))}</span>${e.d ? ` <span class="drop">دراپ‌ست</span>` : ""}</div></div>`;
+      const n = s.ex.filter(e => g.ex[e.id]).length, one = e => `<div class="exrow${g.ex[e.id] ? " exdone" : ""}"><button type="button" class="extick" data-rex="${s.id}" data-e="${e.id}" aria-label="انجام شد: ${esc(e.n)}">${g.ex[e.id] ? "✓" : ""}</button><div><span class="name">${esc(e.n)}</span> <span class="reps">${esc(faT(e.r))}</span>${e.d ? ` <span class="drop">دراپ‌ست</span>` : ""}${e.how ? `<div class="how">${esc(e.how)}</div>` : ""}</div></div>`;
       const L = []; for (const e of s.ex) { const last = L[L.length - 1]; if (e.g && last && last.g === e.g) last.items.push(e); else L.push(e.g ? { g: e.g, items: [e] } : e); }
       h += `<div class="detail">${fa(n)} از ${fa(s.ex.length)} حرکت انجام شد</div><ul class="ex">${L.map(e => e.items ? `<li><span class="grp">${esc(e.g)}</span><div class="pair">${e.items.map(one).join("")}</div></li>` : `<li>${one(e)}</li>`).join("")}</ul>`;
     }
     if (s.kind === "water") h += `<div class="water">${Array.from({ length: s.water }, (_, i) => `<button type="button" class="${i < g.water ? "full" : ""}" data-rwater="${i + 1}" aria-label="لیوان ${fa(i + 1)}"></button>`).join("")}</div>`;
     return h + `</div></div>`;
+  }
+
+  // «برنامه، توضیحات و قانون‌ها» — what «روتین من» shows on its «برنامه» and «پرونده» pages
+  function infoPage(kind) {
+    const r = R(), G = r.gym, p = G.plan, I = p.info, N = I && I.n;
+    const back = `<button class="back" data-rt="infoback">→ ${kind === "diet" ? "رژیم" : kind === "workout" ? "ورزش" : "روتین روزانه"}</button>`;
+    const box = (t, b, open) => `<details class="card gdet"${open ? " open" : ""}><summary>${t}</summary>${b}</details>`;
+    const pre = x => `<p class="gpre">${esc(x)}</p>`;
+    let h = `<div class="gymv">${back}<header><h1>${kind === "diet" ? "توضیحات رژیم" : kind === "workout" ? "توضیحات تمرین" : esc(r.title)}</h1>${r.sub ? `<p class="sub">${esc(r.sub)}</p>` : ""}</header>`;
+    if (N && kind !== "workout") h += `<section class="card"><h2>عددهای تو</h2><div class="gstats">
+      ${N.bmi ? `<div${N.bmi >= 25 || N.bmi < 18.5 ? ' class="flag"' : ""}><span>BMI</span><b>${fa(N.bmi)}</b><em>نرمال ۱۸٫۵ تا ۲۵</em></div>` : ""}
+      ${N.bmr ? `<div><span>متابولیسم پایه</span><b>${fa(Math.round(N.bmr))}</b><em>کالری در روز</em></div>` : ""}${N.tdee ? `<div><span>مصرف روزانه</span><b>${fa(Math.round(N.tdee))}</b><em>کالری با فعالیتت</em></div>` : ""}
+      ${N.kcal ? `<div><span>کالری هدف</span><b>${fa(Math.round(N.kcal))}</b><em>${esc(N.kcalNote || "")}</em></div>` : ""}${N.protein ? `<div><span>پروتئین</span><b>${fa(Math.round(N.protein))} گرم</b><em>در روز</em></div>` : ""}
+      ${N.carb ? `<div><span>کربوهیدرات</span><b>${fa(Math.round(N.carb))} گرم</b><em>در روز</em></div>` : ""}${N.fat ? `<div><span>چربی</span><b>${fa(Math.round(N.fat))} گرم</b><em>در روز</em></div>` : ""}
+      ${N.water ? `<div><span>آب</span><b>${fa(N.water)} لیتر</b><em>${fa(Math.round(N.glasses || 0))} لیوان</em></div>` : ""}${N.sleepH ? `<div${N.sleepH < 7 ? ' class="flag"' : ""}><span>خواب</span><b>${fa(N.sleepH)} ساعت</b><em>هدف ${fa(N.sleepGoal || 8)} ساعت</em></div>` : ""}
+    </div></section>`;
+    if (I && (I.warns || []).length && kind !== "diet") h += `<section class="note"><b>حواست باشد</b><ul class="plain">${I.warns.map(w => `<li>${esc(w)}</li>`).join("")}</ul></section>`;
+    if (kind !== "diet") {
+      if (I && (I.week || []).length) h += `<section class="card"><h2>هفته</h2><table class="gtbl"><tr><th>روز</th><th>باشگاه</th><th>ساعت</th></tr>${I.week.map(x => `<tr><td>${esc(x.d)}</td><td>${esc(x.w || "استراحت")}</td><td>${esc(faT(x.t || ""))}</td></tr>`).join("")}</table></section>`;
+      if (G.trainText) h += box("متن برنامه‌ی تمرینی", pre(G.trainText), kind === "workout");
+      h += `<section class="card"><h2>تمرین‌های هفته</h2>${Object.entries(p.workouts || {}).map(([wk, w]) => `<details class="gdet2"><summary>${esc(w.label || w.name || wk)}</summary><ul class="ex">${exList(p, wk, w).map(e => `<li><div class="exrow"><div>${e.g ? `<span class="grp">${esc(e.g)}</span>` : ""}<span class="name">${esc(e.n)}</span> <span class="reps">${esc(faT(e.r))}</span>${e.d ? ` <span class="drop">دراپ‌ست</span>` : ""}${e.how ? `<div class="how">${esc(e.how)}</div>` : ""}</div></div></li>`).join("")}</ul></details>`).join("") || `<p class="sub">تمرینی ثبت نشده.</p>`}</section>`;
+    }
+    if (kind !== "workout") {
+      if (G.kcal) h += `<section class="card"><div class="lv"><span>کالری روزانه‌ی رژیم</span><b class="num">${fa(G.kcal)}</b></div></section>`;
+      if (G.dietText) h += box("متن رژیم غذایی", pre(G.dietText), kind === "diet");
+      const cats = [...new Set(Object.values(r.days).flatMap(D => D.steps.filter(x => x.kind === "meal").map(x => x.t)))];
+      const meals = []; for (const D of [...Array(7).keys()].map(i => gymDay(G, addDays(today(), i), null))) for (const st of D.steps) if (st.kind === "meal" && !meals.some(m => m.t === st.t)) meals.push(st);
+      if (meals.length) h += `<section class="card"><h2>منوهای هر وعده</h2>${meals.map(m => `<details class="gdet2"><summary>${m.h ? faT(m.h) + " · " : ""}${esc(m.t)} <small>${fa(m.menus.length)} منو</small></summary><ul class="plain gmenu">${m.menus.map(x => `<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`).join("")}</ul></details>`).join("")}</section>`;
+      if (G.supps.length) h += `<section class="card"><h2>مکمل‌ها</h2><ul class="plain gmenu">${G.supps.filter(z => z && z.name).map(z => `<li><b>${esc(z.name)}${z.dose ? " · " + esc(z.dose) : ""}</b><span>${esc(SUPP_WHEN[z.when] || z.when || "")} · ${esc(SUPP_DAYS[z.days] || "هر روز")}${z.note ? " · " + esc(z.note) : ""}</span></li>`).join("")}</ul></section>`;
+    }
+    if (I && (I.rules || []).length) h += `<section class="card"><h2>قانون‌ها</h2>${I.rules.map(([tt, items], i) => `<details class="gdet2"${i ? "" : " open"}><summary>${esc(tt)}</summary><ul class="plain">${(items || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>`).join("")}</section>`;
+    if (p.infoHtml && !kind) h += `<section class="card ghtml">${clean(p.infoHtml)}</section>`;
+    return h + `</div>`;
+  }
+  // «امروز نمی‌رسم بروم باشگاه»: the day becomes rest (with the reason) and the session goes to another date
+  function skip() {
+    const d = view, g = rec(d), D = dayOf(d), G = R().gym, p = G.plan, ws = D.steps.find(x => x.kind === "workout");
+    const days = [1, 2, 3, 4, 5, 6, 7].map(i => { const iso = addDays(d, i); return { iso, ...futureDay(G, iso, R().log[iso]) }; }), first = days.find(x => !x.train && !x.taken);
+    ctx.sheet(`<h3>${d === today() ? "امروز" : "این روز"} باشگاه نمی‌روم</h3><p class="hint">جلسه${ws && ws.wname ? ` («${esc(ws.wname)}»)` : ""} می‌رود برای یک روز دیگر و این روز استراحت می‌شود.</p>
+      <label>چرا؟</label><div class="seg rep gsk">${SKIP_REASONS.map((x, i) => `<label><input type="radio" name="r" value="${x}"${i ? "" : " checked"}><span>${x}</span></label>`).join("")}</div>
+      <label>شرح (اختیاری)</label><textarea name="note" rows="2" placeholder="مثلاً سرما خوردم، جلسه‌ی کاری تا دیروقت…"></textarea>
+      <label>جلسه برود برای</label><select name="to">${days.map(x => `<option value="${x.iso}"${x.taken ? " disabled" : ""}${first && x.iso === first.iso ? " selected" : ""}>${weekday(x.iso)} ${faDay(x.iso)}${x.taken ? "، یک جلسه‌ی دیگر قبلاً آمده" : x.train ? "، روز تمرین (دو جلسه می‌شود)" : "، روز استراحت"}</option>`).join("")}<option value=""${first ? "" : " selected"}>جابه‌جا نکن؛ این جلسه را رد کن</option></select>`, f => {
+      const to = f.get("to") || null, reason = String(f.get("r") || "دیگر"), now = Date.now();
+      g.skip = { reason, note: String(f.get("note") || "").slice(0, 500), to, prevDay: g.day ?? null, at: now };
+      if (!p.byDay && (p.dayKeys || []).some(x => x[0] === "rest")) g.day = "rest";
+      if (to) { const t2 = rec(to); t2.moved = { from: d, reason, prevDay: t2.day ?? null }; t2.day = D.key; t2._t = now; }
+      g._t = now; ctx.toast(to ? "ثبت شد؛ جلسه رفت به " + weekday(to) + " " + faDay(to) : "ثبت شد؛ استراحت");
+    });
+  }
+  function unskip() {
+    const d = view, g = rec(d); if (!g.skip) return; const t2 = g.skip.to && R().log[g.skip.to];
+    if (t2 && t2.moved && t2.moved.from === d) { if (t2.moved.prevDay == null) delete t2.day; else t2.day = t2.moved.prevDay; delete t2.moved; t2._t = Date.now(); }
+    if (g.skip.prevDay == null) delete g.day; else g.day = g.skip.prevDay; delete g.skip; g._t = Date.now(); ctx.save(); ctx.render(); ctx.toast("برگشت؛ روز باشگاه است");
   }
 
   // the routine's ticks also fill «رژیم», «ورزش» and «آب» of the same day (plans from «روتین من»)
@@ -207,6 +268,17 @@ export function routineModule(ctx) {
     const o = old.find(e => e.n === n); return { id: o ? o.id : uid(), n, r, d: o ? o.d : "", g: o ? o.g : "" }; });
   const readMenus = txt => String(txt || "").split("\n").map(l => l.trim()).filter(Boolean).map(l => { const i = l.search(/[:：]/); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l, ""]; });
   function edit(id) {
+    if (R().gym) { // a step of «روتین من»: this app keeps its own time / text / note on top (they survive every refresh)
+      const st = dayOf(view).steps.find(x => x.id === id); if (!st) return;
+      const ext = Object.values(R().extra || {}).some(L => L.some(x => x.id === id));
+      ctx.sheet(`<h3>ویرایش قدم</h3><label>چه کاری؟</label><input name="t" required value="${esc(st.t)}"><label>ساعت</label><input name="h" type="time" value="${st.h || ""}"><label>توضیح</label><input name="detail" value="${esc(st.detail)}">
+        <p class="hint">برای همه‌ی روزهایی که این قدم را دارند.</p><button type="button" class="add danger" data-rdel="${st.id}">حذف این قدم</button>`, f => {
+        const ch = { h: f.get("h") || "", t: String(f.get("t")).trim(), detail: String(f.get("detail") || "").trim() };
+        if (ext) for (const L of Object.values(R().extra)) for (const x of L) { if (x.id === id) Object.assign(x, ch); }
+        else (R().over = R().over || {})[id] = { ...(R().over[id] || {}), ...ch };
+        ctx.save(); ctx.render(); });
+      return;
+    }
     const wd = wdOf(view), s = R().days[wd].steps.find(x => x.id === id); if (!s) return;
     ctx.sheet(stepForm(s), f => {
       const ch = { h: f.get("h") || "", t: String(f.get("t")).trim(), detail: String(f.get("detail") || "").trim() };
@@ -216,6 +288,11 @@ export function routineModule(ctx) {
   }
   function add() {
     const wd = wdOf(view);
+    if (R().gym) { ctx.sheet(stepForm(null), f => {
+      const kind = f.get("kind") || "step", st = { id: uid(), h: f.get("h") || "", t: String(f.get("t")).trim(), detail: String(f.get("detail") || "").trim(), kind,
+        ex: kind === "workout" ? readEx(f.get("ex")) : null, menus: kind === "meal" ? readMenus(f.get("menus")) : null, water: kind === "water" ? 8 : 0 };
+      const E = R().extra = R().extra || {}; for (const i of f.get("all") ? [0, 1, 2, 3, 4, 5, 6] : [wd]) (E[i] = E[i] || []).push({ ...st, ex: st.ex && st.ex.map(e => ({ ...e })) });
+      ctx.save(); ctx.render(); }); return; }
     ctx.sheet(stepForm(null), f => {
       const kind = f.get("kind") || "step", base = { h: f.get("h") || "", t: String(f.get("t")).trim(), detail: String(f.get("detail") || "").trim(), kind,
         ex: kind === "workout" ? readEx(f.get("ex")) : null, menus: kind === "meal" ? readMenus(f.get("menus")) : null, water: kind === "water" ? 8 : 0 };
@@ -243,8 +320,8 @@ export function routineModule(ctx) {
       // (not the password) stays on this device only, and the plan is read again whenever the app opens
       try { localStorage.setItem(TK, token); } catch {}
       const x = fromGym(d.data); if (!x) return ctx.toast("در «روتین من» هنوز برنامه‌ای نیست");
-      const log = R() ? R().log : {};
-      ctx.S.routine = { ...x, src: "gym", at: Date.now(), log }; view = today();
+      const o = R() || {};
+      ctx.S.routine = { ...x, src: "gym", at: Date.now(), log: mergeDays(o.log || {}, d.data.days), over: o.over || {}, extra: o.extra || {} }; view = today();
       const more = spreadGym(ctx.S, d.data, x);
       ctx.save(); ctx.render(); ctx.toast("روتین آمد" + (more.length ? "؛ تنظیم شد: " + more.join("، ") : ": " + x.title));
     } catch { ctx.toast("به سرور «روتین من» وصل نشد؛ دوباره امتحان کن"); }
@@ -259,10 +336,10 @@ export function routineModule(ctx) {
       if (res.status === 401) { try { localStorage.removeItem(TK); } catch {} ctx.toast("اتصال به «روتین من» تمام شد؛ یک بار دوباره وارد شو"); ctx.render(); return false; }
       if (!res.ok) return false;
       const d = await res.json(), x = fromGym(d.data); if (!x) return false;
-      const before = JSON.stringify(R().days);
-      ctx.S.routine = { ...x, src: "gym", at: Date.now(), log: R().log };
+      const before = JSON.stringify(R().gym || R().days) + JSON.stringify(d.data.days || {}).length, o = R();
+      ctx.S.routine = { ...x, src: "gym", at: Date.now(), log: mergeDays(o.log || {}, d.data.days), over: o.over || {}, extra: o.extra || {} };
       spreadGym(ctx.S, d.data, x); ctx.save();
-      if (JSON.stringify(x.days) !== before) { ctx.render(); if (force) ctx.toast("«روتین من» به‌روز شد"); } else if (force) ctx.toast("«روتین من» تغییری نداشت");
+      if (JSON.stringify(x.gym) + JSON.stringify(d.data.days || {}).length !== before) { ctx.render(); if (force) ctx.toast("«روتین من» به‌روز شد"); } else if (force) ctx.toast("«روتین من» تغییری نداشت");
       return true;
     } catch { return false; } finally { busy = false; }
   }
@@ -275,17 +352,24 @@ export function routineModule(ctx) {
   }
 
   function click(t) {
-    const a = t.closest("[data-rt],[data-rday],[data-rsupp],[data-rtick],[data-rex],[data-rmenu],[data-rwater],[data-redit],[data-rdel]"); if (!a) return false;
+    const a = t.closest("[data-rt],[data-rday],[data-rkey],[data-rsupp],[data-rtick],[data-rex],[data-rmenu],[data-rwater],[data-redit],[data-rdel]"); if (!a) return false;
     const D = a.dataset;
     if (D.rt === "gym") gym(); else if (D.rt === "blank") blank(); else if (D.rt === "add") add(); else if (D.rt === "copy") copy();
     else if (D.rt === "drop") { if (confirm("روتین پاک شود؟")) { ctx.S.routine = null; ctx.save(); ctx.render(); } }
     else if (D.rday) { view = D.rday; ctx.render(); }
     else if (D.rt === "sync") refresh(true);
+    else if (D.rt === "info") { info = true; ctx.render(); scrollTo(0, 0); }
+    else if (D.rt === "infoback") { info = false; ctx.render(); scrollTo(0, 0); }
+    else if (D.rt === "skip") skip();
+    else if (D.rt === "unskip") unskip();
+    else if (D.rkey != null && D.rkey !== undefined && a.dataset.rkey !== undefined) { const g = rec(view); g.day = a.dataset.rkey; g._t = Date.now(); mirror(view); ctx.save(); ctx.render(); }
     else if (D.rt === "unlink") unlink();
     else if (D.rt === "plans") { classic = true; ctx.render(); scrollTo(0, 0); }
-    else if (D.rt === "reset") { const g = rec(view); g.done = {}; g.menu = {}; g.ex = {}; g.water = 0; mirror(view); ctx.save(); ctx.render(); }
+    else if (D.rt === "reset") { const g = rec(view); g.done = {}; g.menu = {}; g.ex = {}; g.water = 0; g._t = Date.now(); mirror(view); ctx.save(); ctx.render(); }
     else if (D.rsupp) { const B = ctx.S.body, r = B.diet.days[view] || (B.diet.days[view] = { done: [] }); r.done = r.done.includes(D.rsupp) ? r.done.filter(x => x !== D.rsupp) : [...r.done, D.rsupp]; ctx.save(); ctx.render(); }
     else if (D.redit) edit(D.redit);
+    else if (D.rdel && R().gym) { if (confirm("این قدم حذف شود؟")) { const id = D.rdel; let ext = false; for (const k of Object.keys(R().extra || {})) { const L = R().extra[k], n = L.length; R().extra[k] = L.filter(x => x.id !== id); ext ||= n !== R().extra[k].length; }
+      if (!ext) (R().over = R().over || {})[id] = { ...(R().over[id] || {}), hidden: true }; ctx.closeSheet(); ctx.save(); ctx.render(); } }
     else if (D.rdel) { if (confirm("این قدم حذف شود؟")) { const D2 = R().days[wdOf(view)]; D2.steps = D2.steps.filter(x => x.id !== D.rdel); ctx.closeSheet(); ctx.save(); ctx.render(); } }
     else {
       const g = rec(view), steps = dayOf(view).steps, live = view === today(), before = steps.filter(s => isDone(s, g)).length;
@@ -297,7 +381,7 @@ export function routineModule(ctx) {
       else if (D.rwater) { const n = +D.rwater; g.water = g.water === n ? n - 1 : n; }
       const after = steps.filter(s => isDone(s, g)).length;
       if (live && after === steps.length && before < steps.length) { ctx.gain(30, "body"); ctx.toast("روتین امروز کامل شد: ۳۰+ امتیاز"); }
-      mirror(view); ctx.save(); ctx.render();
+      g._t = Date.now(); mirror(view); ctx.save(); ctx.render();
     }
     return true;
   }

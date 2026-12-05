@@ -3,7 +3,7 @@
 // { m: "workouts", op: ">=", v: 12 } or { m: "weight", op: "<=", v: 84 }. It is measured from the goal's start to the
 // step's due date: it ticks itself as soon as the number is reached; at
 // its due date an unreached step is marked «نرسید». Steps without a check stay ticked by hand.
-import { today, addDays } from "./jdate.js?v=45";
+import { today, addDays } from "./jdate.js?v=46";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
 // m → [name, unit, kind] (kind "count" = sum over the window, "last" = the latest value in the window)

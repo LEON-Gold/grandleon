@@ -911,3 +911,26 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .evr span { color: #D4AF6A; font-weight: 700; font-size: .85rem; } .evr small { color: var(--mute); font-size: .75rem; }
 .evr button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--mute); cursor: pointer; }
 .tabs button span { white-space: nowrap; }
+.gymv .note { background: #2a2118; border: 1px solid #4a3a26; border-radius: 10px; padding: 12px 14px; font-size: .9rem; color: var(--text); display: grid; gap: 4px; }
+.gymv .note b { color: #E2A36B; } .gymv .note.gold { background: var(--gv-soft); border-color: #5a4a2a; } .gymv .note.gold b { color: #D4AF6A; }
+.gymv .tag { display: inline-block; font-size: .75rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--gv-soft); color: var(--gv-acc); margin-inline-start: 6px; vertical-align: middle; }
+.gymv .tag.warn { background: #3a2a17; color: #f5b86b; }
+.gymv .how { color: var(--mute); font-size: .8rem; margin-top: 2px; line-height: 1.6; }
+.gymv .cheat { margin-top: 8px; font-size: .85rem; color: var(--text); background: var(--gv-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.gymv .gdays button small { font-weight: 500; opacity: .8; font-size: .75rem; }
+.gymv .gdays button[aria-pressed="false"] { background: var(--gv-sur); color: var(--text); border-color: var(--line); }
+.gymv .btn.ghost { width: 100%; }
+.gymv .gdet { padding: 14px; } .gymv .gdet summary, .gymv .gdet2 summary { cursor: pointer; font-weight: 700; color: var(--text); padding: 6px 0; }
+.gymv .gdet2 { border-top: 1px solid var(--line); padding: 4px 0; } .gymv .gdet2:first-of-type { border-top: 0; }
+.gymv .gdet2 summary small { color: var(--mute); font-weight: 400; }
+.gymv .gpre { white-space: pre-line; margin: 6px 0 0; font-size: .9rem; line-height: 1.8; color: var(--text); }
+.gymv .gstats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.gymv .gstats > div { background: var(--gv-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 2px; }
+.gymv .gstats span { color: var(--mute); font-size: .78rem; } .gymv .gstats b { font-size: 1.15rem; color: var(--text); } .gymv .gstats em { font-style: normal; color: var(--mute); font-size: .72rem; }
+.gymv .gstats .flag { border-color: #6a3a2a; } .gymv .gstats .flag b { color: #f5b86b; }
+.gymv .gtbl { width: 100%; border-collapse: collapse; font-size: .88rem; } .gymv .gtbl th, .gymv .gtbl td { text-align: start; padding: 7px 4px; border-bottom: 1px solid var(--line); } .gymv .gtbl th { color: var(--mute); font-weight: 500; }
+.gymv ul.plain { margin: 6px 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: .9rem; color: var(--text); }
+.gymv ul.gmenu { list-style: none; padding: 0; } .gymv ul.gmenu li { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); } .gymv ul.gmenu li:last-child { border-bottom: 0; }
+.gymv ul.gmenu span { color: var(--mute); font-size: .85rem; }
+.gymv .ghtml { color: var(--text); font-size: .9rem; line-height: 1.8; } .gymv .ghtml * { max-width: 100%; }
+.gymv .gsk { display: flex; flex-wrap: wrap; gap: 6px; }

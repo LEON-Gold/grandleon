@@ -4,7 +4,7 @@
 // The page shows the latest test against its ranges, the change since the one before, the targets and the history.
 // Saving a test also writes its weight into «وزن» for that day. Data: S.body.scans = [scan] (synced like the rest).
 // A test can also arrive as a link (#inbody=<base64url JSON>): the hash never reaches a server; it is read once and removed.
-import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=45";
+import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=46";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = (n, d = 1) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d });

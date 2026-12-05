@@ -4,8 +4,8 @@
 // (from the routine's «خواب» / «بیدار» times, else the sleep targets), and the untimed ones under it. Tapping any block
 // opens its time and length: «همیشه» writes it to where it comes from (the routine step on every day, the task, the class,
 // the sleep target) and the length to S.cal.dur; «فقط همین روز» keeps both for that date only (S.dayPlan / S.cal.day).
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=45";
-import { toM, toT, durOf } from "./planner.js?v=45";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=46";
+import { toM, toT, durOf } from "./planner.js?v=46";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -132,6 +132,8 @@ export function calendarModule(ctx) {
   // the routine step's time on every day it appears
   function setStep(rid, tm, every) {
     const R = S().routine; if (!R || !rid) return;
+    for (const L of Object.values(R.extra || {})) for (const s of L) if (s.id === rid) { s.h = tm; return; }
+    if (R.gym) { (R.over = R.over || {})[rid] = { ...(R.over[rid] || {}), h: tm }; return; }
     for (const D of R.days) for (const s of D.steps) if (s.id === rid) s.h = tm;
   }
 
