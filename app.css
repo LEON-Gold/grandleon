@@ -728,3 +728,42 @@ html { overflow-x: clip !important; background: var(--bg); }
    screen there), plus one pixel so it always scrolls like a long page. */
 #scr { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); box-sizing: border-box; }
 #scr { min-height: var(--min-h, calc(100lvh + 1px)) !important; }
+
+/* ===== «ورود» (lock.js): black, the old ledger's turning guilloché rosettes, the leaf, a gold wordmark, a round keypad ===== */
+html.locked, html.locked body { overflow: hidden !important; }
+#lock { position: fixed; inset: 0; z-index: 100; background: radial-gradient(120% 80% at 50% 35%, #1a1712 0%, #0D0D0E 55%, #070708 100%); display: grid; place-items: center; overflow: hidden;
+  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.lk-rose { position: absolute; left: 50%; top: 34%; width: min(820px, 190vw); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+.lk-rose svg { width: 100%; height: 100%; display: block; }
+.lk-rose.r1 { animation: lk-turn 300s linear infinite; }
+.lk-rose.r2 { width: min(1000px, 235vw); animation: lk-turn 420s linear infinite reverse; }
+@keyframes lk-turn { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.lk-in { position: relative; display: grid; justify-items: center; width: min(340px, 100%); }
+.lk-leaf { width: 44px; height: auto; filter: drop-shadow(0 6px 18px rgba(212,175,106,.35)); animation: lk-rise 900ms var(--ease) both; }
+.lk-wm { margin: 10px 0 2px; font-size: calc(var(--k) * 1.75); font-weight: 800; letter-spacing: 0;
+  background: linear-gradient(100deg, #ac8641 0%, #eddfbd 34%, #d5b56d 52%, #f3ebdb 66%, #ac8641 100%); background-size: 260% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: lk-leafsweep 2.4s ease-out .4s both; }
+@keyframes lk-leafsweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.lk-sub { color: #8f8a80; letter-spacing: 3px; font-size: calc(var(--k) * .58); direction: ltr; animation: lk-rise 900ms var(--ease) 120ms both; }
+.lk-msg { margin: 30px 0 14px; min-height: 1.7em; color: var(--text); font-size: calc(var(--k) * .88); text-align: center; }
+.lk-dots { display: flex; gap: 16px; margin-bottom: 34px; direction: ltr; }
+.lk-dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #D4AF6A; transition: background 120ms, transform 160ms var(--ease); }
+.lk-dots i.on { background: #D4AF6A; transform: scale(1.08); }
+.lk-dots.no { animation: lk-shake 380ms cubic-bezier(.36,.07,.19,.97); }
+@keyframes lk-shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+.lk-pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 26px; direction: ltr; }
+.lk-pad button { width: 76px; height: 76px; border-radius: 50%; border: 1px solid rgba(212,175,106,.28); background: rgba(24,24,26,.55); color: var(--ivory-100);
+  font: 500 calc(var(--k) * 1.65)/1 Vazirmatn, sans-serif; display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background 120ms, transform 120ms var(--ease); }
+.lk-pad button:active { background: rgba(212,175,106,.3); transform: scale(.94); }
+.lk-pad button[data-k="⌫"] { border-color: transparent; background: transparent; color: var(--muted-400); }
+.lk-alt { margin-top: 22px; background: none; border: 0; color: var(--muted-400); min-height: 44px; padding: 0 16px; font: inherit; cursor: pointer; }
+#lock.out { animation: lk-out 600ms var(--ease) forwards; pointer-events: none; }
+#lock.out .lk-rose.r1 { animation: lk-turn 6s linear infinite; }
+@keyframes lk-out { to { opacity: 0; transform: scale(1.06); } }
+@keyframes lk-rise { from { opacity: 0; transform: translateY(14px); } }
+@media (max-height: 640px) { .lk-pad { grid-template-columns: repeat(3, 64px); gap: 12px 22px; } .lk-pad button { width: 64px; height: 64px; } .lk-msg { margin-top: 18px; } .lk-dots { margin-bottom: 22px; } }
+@media (prefers-reduced-motion: reduce) { .lk-rose, .lk-wm, .lk-leaf, .lk-sub, #lock.out { animation: none !important; } }
+.lk-rose { opacity: .42; } .lk-rose.r2 { opacity: .3; }
+#lock::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 45% at 50% 62%, rgba(10,10,11,.75), transparent 75%); }
+.lk-in { z-index: 1; } .lk-pad button { background: rgba(16,16,18,.78); } .lk-sub { color: #a39d92; }

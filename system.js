@@ -4,8 +4,8 @@
 // cannot be ticked without doing them; a few are ticked by hand. Quests left at midnight cost XP and bring a penalty
 // quest the next day; a full day grows the System streak, and every 7 days of streak the quests get harder.
 // «من برتر» is the owner's own 5- and 10-year vision (meaning.vision) and a target of 9 in every dimension.
-import { partRates, dimScore } from "./score.js?v=35";
-import { today, addDays, daysBetween } from "./jdate.js?v=35";
+import { partRates, dimScore } from "./score.js?v=36";
+import { today, addDays, daysBetween } from "./jdate.js?v=36";
 
 export const TARGET = 9;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
