@@ -4,7 +4,7 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, weekday } from "./jdate.js?v=40";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=41";
 
 const GYM = "https://api.leongold.net/api/gym/";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -43,6 +43,56 @@ export function fromGym(data) {
     }) };
   });
   return { title: String(p.title || "روتین من"), sub: String(p.subtitle || ""), days };
+}
+
+// the rest of «روتین من» into the other parts (owner 2026-12-05: «وقتی برنامه رو از روتین من می‌گیره باید هر بخش رو تنظیم کنه:
+// رژیم، ورزش، آب، بادی»): the meals (+ supplements) become the «رژیم» plan, each workout a day of the «ورزش» plan, the water
+// step the daily water goal, the wake/sleep steps the sleep targets, the profile (height, age, goal weight) and every body
+// measurement «آنالیز بدن» tests and «وزن» entries. Plans brought in before are updated in place (ticks are kept).
+const SUPP_WHEN = { wake: "ناشتا بعد از بیدار شدن", breakfast: "با صبحانه", pre: "قبل از تمرین", post: "بعد از تمرین", lunch: "با ناهار", snack: "با میان‌وعده‌ی عصر", dinner: "با شام", bed: "قبل از خواب" };
+const SUPP_DAYS = { train: "روزهای تمرین", rest: "روزهای استراحت" };
+const WEEK = [6, 0, 1, 2, 3, 4, 5];
+export function spreadGym(S, data, x) {
+  const B = S.body, out = [], t0 = today();
+  const keep = (old, groups) => { const ids = new Map((old ? old.groups : []).flatMap(g => g.items.map(i => [g.name + "|" + i.t, i.id])));
+    return groups.map(g => ({ name: g.name, items: g.items.map(t => ({ id: ids.get(g.name + "|" + t) || uid(), t })) })).filter(g => g.items.length); };
+  const put = (kind, title, groups) => { const K = B[kind], old = K.plans.find(p => p.src === "gym"); const gs = keep(old, groups); if (!gs.length) return 0;
+    if (old) Object.assign(old, { title, groups: gs, end: "" }); else K.plans.push({ id: uid(), title, coach: "روتین من", start: t0, end: "", groups: gs, src: "gym" }); return gs; };
+  const steps = WEEK.flatMap(wd => x.days[wd].steps);
+  // رژیم: one group per meal (its menu options as one line), then the supplements
+  const meals = new Map(); for (const st of steps) if ((st.kind === "meal" || /صبحانه|ناهار|نهار|شام|میان[‌ ]?وعده|عصرانه|وعده/.test(st.t)) && !meals.has(st.t)) meals.set(st.t, st);
+  const mg = [...meals.values()].sort((a, b) => (a.h || "99").localeCompare(b.h || "99")).map(st => ({ name: st.t + (st.h ? " · " + faT(st.h) : ""),
+    items: [st.menus && st.menus.length ? st.menus.map(m => m[0] + (m[1] ? " (" + m[1] + ")" : "")).join(" یا ") : st.detail || st.t] }));
+  const sp = (data.supps || []).filter(z => z && z.name).map(z => [z.name, z.dose].filter(Boolean).join(" ") + " · " + (SUPP_WHEN[z.when] || z.when || "") + (SUPP_DAYS[z.days] ? " · " + SUPP_DAYS[z.days] : ""));
+  if (sp.length) mg.push({ name: "مکمل‌ها", items: sp });
+  const kcal = data.diet && +data.diet.kcal;
+  const d = put("diet", "رژیم «روتین من»" + (kcal ? " · " + fa(kcal) + " کالری" : ""), mg); if (d) out.push("رژیم " + fa(meals.size) + " وعده" + (sp.length ? " + " + fa(sp.length) + " مکمل" : ""));
+  // ورزش: one day per workout, in the week's order
+  const wk = new Map(); for (const st of steps) if (st.kind === "workout" && st.ex && !wk.has(st.t)) wk.set(st.t, st);
+  const w = put("workout", x.title || "تمرین «روتین من»", [...wk.values()].map(st => ({ name: st.t, items: st.ex.filter(e => e.r || !/گرم کردن|سرد کردن/.test(e.n)).map(e => [e.g ? e.g + ": " : "", e.n, e.r ? " " + e.r : "", e.d ? " · " + e.d : ""].join("")) })));
+  if (w) out.push("ورزش " + fa(w.length) + " جلسه");
+  // آب
+  const wat = Math.max(0, ...steps.filter(st => st.kind === "water").map(st => st.water || 0)); if (wat) { B.waterGoal = wat; out.push("آب " + fa(wat) + " لیوان"); }
+  // خواب: the commonest wake / bed time of the week
+  const most = re => { const c = {}; for (const st of steps) if (st.h && re.test(st.t)) c[st.h] = (c[st.h] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+  const wake = most(/بیدار/), bed = most(/^(?!.*بیدار).*خواب/);
+  if (wake) B.sleep.wake = wake; if (bed) B.sleep.bed = bed; if (wake || bed) out.push("خواب " + faT(B.sleep.bed) + " تا " + faT(B.sleep.wake));
+  // بدن: the profile and every measurement
+  const P = data.profile || {}, n = v => { const z = parseFloat(String(v ?? "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))); return isNaN(z) ? null : z; };
+  const prof = { height: n(P.height), age: n(P.age), sex: P.sex || "", goalWeight: n(P.goalWeight) };
+  if (prof.height || prof.age || prof.goalWeight) { B.profile = { ...(B.profile || {}), ...Object.fromEntries(Object.entries(prof).filter(([, v]) => v !== null && v !== "")) }; out.push("مشخصات بدن"); }
+  const scans = B.scans || (B.scans = []), PW = S.parts || (S.parts = {}), WL = PW["body.weight"] || (PW["body.weight"] = { days: {} }); WL.days = WL.days || {};
+  let m = 0;
+  for (const r of (data.body || [])) { if (!r || !/^\d{4}-\d\d-\d\d$/.test(r.date) || r.weight == null) continue;
+    if (WL.days[r.date] === undefined) WL.days[r.date] = r.weight;
+    if (scans.some(z => z.day === r.date)) continue;
+    const h = prof.height, y = { id: uid(), day: r.date, place: "روتین من", weight: r.weight };
+    if (r.fat != null) y.pbf = r.fat; if (r.smm != null) y.smm = r.smm; if (r.visceral != null) y.visceral = r.visceral; if (r.bmr != null) y.bmr = r.bmr;
+    if (r.waist && r.hip) y.whr = Math.round(r.waist / r.hip * 100) / 100; if (h) { y.h = h; y.bmi = Math.round(r.weight / (h / 100) ** 2 * 10) / 10; }
+    if (y.pbf != null) y.fat = Math.round(r.weight * y.pbf) / 100; if (prof.goalWeight) y.tg = { weight: prof.goalWeight };
+    scans.push(y); m++; }
+  if (m) out.push(fa(m) + " اندازه‌گیری بدن");
+  return out;
 }
 
 export function routineModule(ctx) {
@@ -144,7 +194,8 @@ export function routineModule(ctx) {
       const x = fromGym(d.data); if (!x) return ctx.toast("در «روتین من» هنوز برنامه‌ای نیست");
       const log = R() ? R().log : {};
       ctx.S.routine = { ...x, src: "gym", at: Date.now(), log }; view = today();
-      ctx.save(); ctx.render(); ctx.toast("روتین آمد: " + x.title);
+      const more = spreadGym(ctx.S, d.data, x);
+      ctx.save(); ctx.render(); ctx.toast("روتین آمد" + (more.length ? "؛ تنظیم شد: " + more.join("، ") : ": " + x.title));
     } catch { ctx.toast("به سرور «روتین من» وصل نشد؛ دوباره امتحان کن"); }
   }
   function blank() {

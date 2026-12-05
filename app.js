@@ -4,21 +4,21 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=40";
-import { partsModule } from "./parts.js?v=40";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=40";
-import { systemModule, TARGET } from "./system.js?v=40";
-import { coachModule } from "./coach.js?v=40";
-import { syncModule } from "./sync.js?v=40";
-import { assessModule } from "./assess.js?v=40";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=40";
-import { pushModule } from "./push.js?v=40";
-import { overviewModule } from "./overview.js?v=40";
-import { routineModule } from "./routine.js?v=40";
-import { inbodyModule } from "./inbody.js?v=40";
-import { plannerModule } from "./planner.js?v=40";
-import { lockModule } from "./lock.js?v=40";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=40";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=41";
+import { partsModule, PARTS } from "./parts.js?v=41";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=41";
+import { systemModule, TARGET } from "./system.js?v=41";
+import { coachModule } from "./coach.js?v=41";
+import { syncModule } from "./sync.js?v=41";
+import { assessModule } from "./assess.js?v=41";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=41";
+import { pushModule } from "./push.js?v=41";
+import { overviewModule } from "./overview.js?v=41";
+import { routineModule } from "./routine.js?v=41";
+import { inbodyModule } from "./inbody.js?v=41";
+import { plannerModule } from "./planner.js?v=41";
+import { lockModule } from "./lock.js?v=41";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=41";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -334,6 +334,7 @@ const sync = syncModule({
 });
 
 function render() {
+  { const w = PARTS.body.find(p => p.id === "body.water"); if (w) w.target = (S.body && S.body.waterGoal) || 8; } // the water goal from «روتین من»
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)

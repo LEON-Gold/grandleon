@@ -4,7 +4,7 @@
 // The page shows the latest test against its ranges, the change since the one before, the targets and the history.
 // Saving a test also writes its weight into «وزن» for that day. Data: S.body.scans = [scan] (synced like the rest).
 // A test can also arrive as a link (#inbody=<base64url JSON>): the hash never reaches a server; it is read once and removed.
-import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=40";
+import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=41";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = (n, d = 1) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d });
@@ -123,7 +123,7 @@ export function inbodyModule(ctx) {
     x.r = x.r || {};
     for (const k of ["weight", "water", "protein", "minerals", "fat"]) { const t = String(f.get("r_" + k) || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace("٫", ".").split(/\s*[-–~]\s*/).map(num); if (t.length === 2 && t[0] != null && t[1] != null) x.r[k] = [Math.min(...t), Math.max(...t)]; else delete x.r[k]; }
     // a missing BMI is worked out from the weight and the height of an earlier test
-    const h = x.h || (L().find(s => s.h) || {}).h; if (x.bmi == null && x.weight && h) x.bmi = Math.round(x.weight / (h / 100) ** 2 * 10) / 10;
+    const h = x.h || (L().find(s => s.h) || {}).h || (S().body.profile || {}).height; if (x.bmi == null && x.weight && h) x.bmi = Math.round(x.weight / (h / 100) ** 2 * 10) / 10;
     x.tg = {}; for (const k of ["weight", "fat", "muscle"]) { const n = num(f.get("tg_" + k)); if (n != null) x.tg[k] = n; }
   }
   function open(x) {

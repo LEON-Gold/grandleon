@@ -4,8 +4,8 @@
 // cannot be ticked without doing them; a few are ticked by hand. Quests left at midnight cost XP and bring a penalty
 // quest the next day; a full day grows the System streak, and every 7 days of streak the quests get harder.
 // «من برتر» is the owner's own 5- and 10-year vision (meaning.vision) and a target of 9 in every dimension.
-import { partRates, dimScore } from "./score.js?v=40";
-import { today, addDays, daysBetween } from "./jdate.js?v=40";
+import { partRates, dimScore } from "./score.js?v=41";
+import { today, addDays, daysBetween } from "./jdate.js?v=41";
 
 export const TARGET = 9;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
@@ -49,7 +49,7 @@ export function systemModule(ctx) {
     const dp = active(B.diet.plans, t); if (dp) add("body", "body.diet", "همه‌ی قلم‌های رژیم امروز", "رژیم مربی فقط وقتی جواب می‌دهد که کامل باشد", 30, "diet");
     const wp = active(B.workout.plans, t); if (wp) add("body", "body.workout", "تمرین امروز را کامل کن", "بدن قوی پایه‌ی همه‌ی بُعدهاست", 40, "workout");
     add("body", "body.sleep", "خواب دیشب را ثبت کن", "بدون ثبت خواب، سیستم نمی‌فهمد چقدر انرژی داری", 10, "night");
-    add("body", "body.water", "۸ لیوان آب", "آب کم یعنی تمرکز و انرژی کم", 15, "metric", { id: "body.water", n: 8 });
+    { const wg = B.waterGoal || 8; add("body", "body.water", fa(wg) + " لیوان آب", "آب کم یعنی تمرکز و انرژی کم", 15, "metric", { id: "body.water", n: wg }); }
     const wl = Object.keys((P("body.weight") || {}).days || {}).sort().pop();
     if (!wl || daysBetween(wl, t) >= 7) add("body", "body.weight", "وزن امروز را ثبت کن", "مسیر بدن بدون عدد معلوم نمی‌شود", 10, "logged", { id: "body.weight" });
     // mind

@@ -2,8 +2,8 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=40";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=40";
+import { dimScore } from "./score.js?v=41";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=41";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -50,6 +50,7 @@ export function coachModule(ctx) {
       // everything about the body in one place (owner 2026-12-05: «بذارشون کنار داده‌های دیگه تا مربی راحت‌تر تصمیم بگیره»)
       body: {
         composition: ctx.inbody ? ctx.inbody.forCoach() : "",
+        profile: s.body.profile || "", waterGoal: s.body.waterGoal || 8,
         weightLast30d: Object.entries(((P("body.weight") || {}).days) || {}).filter(([d]) => d >= addDays(t, -29)).sort().map(([d, w]) => faFull(d) + ": " + w + " کیلو"),
         waterToday: (((P("body.water") || {}).days) || {})[t] || 0,
         sleepLast7d: Object.entries(s.body.sleep.nights || {}).filter(([d]) => d >= addDays(t, -6)).sort().map(([d, n]) => ({ d: faFull(d), bed: n.bed, wake: n.wake })),
