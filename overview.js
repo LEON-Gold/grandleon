@@ -221,6 +221,6 @@ export function overviewModule(ctx) {
         if (sum !== 100) { ctx.toast(`جمع وزن‌ها ${fa(sum)} است؛ باید ۱۰۰ باشد`); return false; }
         S().catW = v; ctx.toast("وزن‌ها ذخیره شد"); });
   }
-  const brand = () => `<header class="brandbar"><img src="leaf.png" alt="" width="26" height="48"><div><b>GRAND LEON</b><small>PERSONAL PERFORMANCE SYSTEM</small></div></header>`;
+  const brand = () => `<header class="brandbar"><img src="leaf.png" alt="" width="26" height="48"><div><b>گرند لئون</b><small>GRAND LEON · PERSONAL SYSTEM</small></div></header>`;
   return { brand, page, weights, daily, consistency, growth, life, click, focusMin: () => Math.round(todayFocus() / 60) };
 }
