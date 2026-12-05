@@ -15,6 +15,11 @@ export const CATS = [
   ["life", "روابط و سبک زندگی", ["people", "life"], 15],
 ];
 
+const MI = { assess: `<svg viewBox="0 0 24 24"><path d="M9 4h6M9 4a2 2 0 0 0-2 2v0h10v0a2 2 0 0 0-2-2M7 6H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-11A1.5 1.5 0 0 0 18 6h-1M8.5 13l2.2 2.2L15.5 10.5"/></svg>`,
+  goal: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/></svg>`,
+  level: `<svg viewBox="0 0 24 24"><path d="M12 4l7 7h-4v8H9v-8H5z"/></svg>`,
+  streak: `<svg viewBox="0 0 24 24"><path d="M12 20.5c-3.3 0-5.5-2.3-5.5-5.3 0-3.6 3.2-5 3.7-9.2 2.6 1.6 4 4 3.7 6.6 1-.5 1.7-1.5 1.9-2.6 1.2 1.3 1.7 3 1.7 5.2 0 3-2.2 5.3-5.5 5.3z"/></svg>`,
+  day: `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg>` };
 export function overviewModule(ctx) {
   const S = () => ctx.S, { fa, esc, cv, DIMS } = ctx;
   const W = () => Object.fromEntries(CATS.map(c => [c[0], (S().catW || {})[c[0]] ?? c[3]]));
@@ -61,11 +66,11 @@ export function overviewModule(ctx) {
   // achievements: only things that happened
   function wins() {
     const s = S(), y = ctx.sys.state(), A = [];
-    if (s.assess && s.assess.cur) A.push(["◇", "ارزیابی تخصصی انجام شد", ctx.faDay(s.assess.cur.day)]);
-    const g = s.goals.filter(x => x.steps.length && x.steps.every(z => z.ok)); if (g.length) A.push(["◎", `${fa(g.length)} هدف کامل شد`, esc(g[g.length - 1].t)]);
-    if (s.lv > 1) A.push(["▲", `سطح ${fa(s.lv)}`, `رتبه ${ctx.rank(s.lv)}`]);
-    const best = Math.max(y.best || 0, s.best || 0); if (best >= 3) A.push(["◆", `رکورد زنجیره: ${fa(best)} روز`, ""]);
-    const full = Object.values(days()).filter(d => d[0] === d[1]).length; if (full) A.push(["✓", `${fa(full)} روز کامل`, "همه‌ی مأموریت‌ها انجام شد"]);
+    if (s.assess && s.assess.cur) A.push([MI.assess, "ارزیابی تخصصی انجام شد", ctx.faDay(s.assess.cur.day)]);
+    const g = s.goals.filter(x => x.steps.length && x.steps.every(z => z.ok)); if (g.length) A.push([MI.goal, `${fa(g.length)} هدف کامل شد`, esc(g[g.length - 1].t)]);
+    if (s.lv > 1) A.push([MI.level, `سطح ${fa(s.lv)}`, `رتبه ${ctx.rank(s.lv)}`]);
+    const best = Math.max(y.best || 0, s.best || 0); if (best >= 3) A.push([MI.streak, `رکورد زنجیره: ${fa(best)} روز`, ""]);
+    const full = Object.values(days()).filter(d => d[0] === d[1]).length; if (full) A.push([MI.day, `${fa(full)} روز کامل`, "همه‌ی مأموریت‌ها انجام شد"]);
     return A;
   }
 
@@ -106,7 +111,7 @@ export function overviewModule(ctx) {
     <section class="card">
       <div class="ch"><h2>اولویت‌های امروز</h2><button class="linkb" data-tab="today">همه ←</button></div>
       ${pr.length ? pr.map(x => `<div class="prio" style="--c:${cv(x.k)}"><div class="pt"><b>${esc(x.t)}</b><span class="badge ${x.ok ? "ok" : ""}">${x.ok ? "✓ انجام شد" : "مانده"}</span></div><div class="bar"><i style="width:${x.ok ? 100 : 0}%"></i></div></div>`).join("")
-        : `<div class="empty">اولویتی برای امروز نیست.</div>`}
+        : `<div class="empty">برای امروز کاری ثبت نشده.<button class="add" data-act="newq">+ کار تازه</button></div>`}
     </section>
     <section class="card">
       <div class="ch"><h2>هفته‌ی اخیر</h2><small class="eyebrow">درصد انجام هر روز</small></div>

@@ -134,7 +134,7 @@ function radar(size = 320) {
   const axes = DK.map((k, i) => { const [x, y] = pt(i, 10); return `<line x1="${c}" y1="${c}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ax"/>`; }).join("");
   const any = DK.some(k => fin(k)), h0 = histFirst(S), moved = h0 && h0[0] !== Object.keys(S.hist).sort().pop();
   const labels = DK.map((k, i) => { const [x, y] = pt(i, 13.2), v = fin(k);
-    return `<g class="lab" data-dim="${k}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="27" fill="transparent"/>
+    return `<g class="lab" data-dim="${k}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="30" fill="transparent"/>
       <text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" style="fill:${cv(k)}">${DIMS[k][0].split(" ")[0]}</text>
       <text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" class="v">${v ? fa(v) : "–"}</text></g>`; }).join("");
   const dots = DK.map((k, i) => { const v = fin(k); if (!v) return ""; const [x, y] = pt(i, v); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" style="fill:${cv(k)}"/>`; }).join("");
@@ -355,7 +355,7 @@ document.addEventListener("click", e => {
     save(); render(); toast(DIMS[dim][0] + ": " + fa(v) + " از ۱۰"); return; }
   if (t.dataset.del) { const k = t.dataset.k; S.notes[k] = S.notes[k].filter(n => n.id !== t.dataset.del); save(); render(); return; }
   if (t.dataset.q) { const id = t.dataset.q, q = S.quests.find(x => x.id === id), i = S.done.indexOf(id);
-    if (i < 0) { S.done.push(id); gain(q.xp, q.s); if (todayQ().every(x => S.done.includes(x.id))) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
+    if (i < 0) { S.done.push(id); navigator.vibrate?.(10); gain(q.xp, q.s); if (todayQ().every(x => S.done.includes(x.id))) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
     save(); render(); return; }
   if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; gain(s.ok ? 25 : -25, g.s);
     if (s.ok && g.steps.every(x => x.ok)) { gain(100, g.s); toast("هدف کامل شد: ۱۰۰+ امتیاز"); } save(); render(); return; }
