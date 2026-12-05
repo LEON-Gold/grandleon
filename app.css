@@ -960,3 +960,4 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .vw b { font-size: 1.2rem; color: var(--text); display: block; } .vw small { color: var(--mute); font-size: .74rem; }
 .vo { margin-top: 14px; padding: 12px; border-inline-start: 2px solid var(--accent); background: var(--gold-a); border-radius: var(--r-sm); } .vo small { color: var(--mute); font-size: .74rem; } .vo p { margin: 4px 0 0; white-space: pre-line; line-height: 1.8; }
 .vis .btn.wide { margin-top: 14px; }
+.vis .vbtn { margin-top: 14px; }

@@ -2,9 +2,9 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=52";
-import { forCoach as metricsForCoach } from "./metrics.js?v=52";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=52";
+import { dimScore } from "./score.js?v=53";
+import { forCoach as metricsForCoach } from "./metrics.js?v=53";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=53";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -151,7 +151,10 @@ export function coachModule(ctx) {
   // read Claude's answer: the ```json block (or the first {...} in the text)
   function parse(txt) {
     const m = txt.match(/```(?:json)?\s*([\s\S]*?)```/); let raw = m ? m[1] : txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1);
-    try { return JSON.parse(raw); } catch { return null; }
+    try { return JSON.parse(raw); } catch {}
+    // line breaks typed inside a string (common in a long «outlook»): escape them and try again
+    let o = "", q = false; for (let i = 0; i < raw.length; i++) { const c = raw[i]; if (c === '"' && raw[i - 1] !== "\\") q = !q; o += q && c === "\n" ? "\\n" : q && c === "\r" ? "" : c; }
+    try { return JSON.parse(o); } catch { return null; }
   }
   function apply(o) {
     const y = ctx.sys.state(), t = today(), C = y.cands || [];

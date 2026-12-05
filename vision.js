@@ -5,9 +5,9 @@
 //     against the goal's own end date (the app's arithmetic; the coach's own words come back through «وارد کن»: S.outlook)
 //  2. what is ahead: the monthly InBody (30 days after the last), each diet / workout plan's last day, and 5 days before it
 //     «برنامه‌ی تازه بگیر» (making a plan takes 5 days). planner.agenda() puts them on their dates; a missed one stays on today.
-import { CHECKS, measure } from "./autogoal.js?v=52";
-import { lastDays } from "./metrics.js?v=52";
-import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=52";
+import { CHECKS, measure } from "./autogoal.js?v=53";
+import { lastDays } from "./metrics.js?v=53";
+import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=53";
 
 const PREP = 5, INBODY = 30;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
@@ -96,7 +96,7 @@ export function visionModule(ctx) {
       <div class="vw"><div><b class="num">${W.kcal ? fa(Math.round(W.kcal)) : "–"}</b><small>کالری در روز${(s.routine && s.routine.gym && +s.routine.gym.kcal) ? ` از ${fa(+s.routine.gym.kcal)} هدف` : W.planKcal ? ` از ≈ ${fa(Math.round(W.planKcal))}` : ""}</small></div><div><b class="num">${W.protein ? fa(Math.round(W.protein)) : "–"}</b><small>گرم پروتئین</small></div>
         <div><b class="num">${W.workoutMin ? fa(Math.round(W.workoutMin)) : "–"}</b><small>دقیقه تمرین${W.kcalBurned ? ` · ${fa(Math.round(W.kcalBurned))} کالری` : ""}</small></div><div><b class="num">${W.sleepH ? fa(W.sleepH) : "–"}</b><small>ساعت خواب</small></div></div>
       ${o && o.text ? `<div class="vo"><small>حرف مربی · ${faFull(o.day)}</small><p>${esc(o.text)}</p></div>` : ""}
-      <button class="btn wide" data-coach="goVision">از مربی چشم‌انداز بگیر</button></section>`;
+      <div class="two vbtn"><button class="btn" data-coach="goVision">از مربی چشم‌انداز بگیر</button><button class="btn ghost" data-coach="paste">وارد کردن جواب مربی</button></div></section>`;
   }
   // for the coach
   function forCoach() {
