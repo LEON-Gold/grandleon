@@ -4,8 +4,8 @@
 // (from the routine's «خواب» / «بیدار» times, else the sleep targets), and the untimed ones under it. Tapping any block
 // opens its time and length: «همیشه» writes it to where it comes from (the routine step on every day, the task, the class,
 // the sleep target) and the length to S.cal.dur; «فقط همین روز» keeps both for that date only (S.dayPlan / S.cal.day).
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=44";
-import { toM, toT, durOf } from "./planner.js?v=44";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=45";
+import { toM, toT, durOf } from "./planner.js?v=45";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -44,15 +44,17 @@ export function calendarModule(ctx) {
     const n0 = night(d), bedM = toM(n0.bed), wakeM = toM(n0.wake);
     // lay the timed blocks side by side where they overlap
     const lanes = []; const B = T.map(x => { const a = toM(x.time), b = a + Math.max(15, x.dur); let l = lanes.findIndex(e => e <= a); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = b; return { x, a, b, l }; });
+    const moved = (S().reflow || {}).d === d ? S().reflow.ids || [] : [];
     const nL = Math.max(1, lanes.length), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
     const hpx = (a, b) => Math.max(28, (Math.min(b, 1440) - a) / 60 * PX - 2);
     const blk = ({ x, a, b, l }) => `<button type="button" class="cb${x.ok ? " ok" : ""}${x.kind === "workout" ? " wo" : ""}${hpx(a, b) < 46 ? " sm" : ""}" data-cal="${esc(x.id)}" style="--c:${ctx.cv(x.k)};top:${(a / 60 * PX).toFixed(1)}px;height:${hpx(a, b).toFixed(1)}px;inset-inline-start:calc(${(l / nL * 100).toFixed(2)}% + 2px);width:calc(${(100 / nL).toFixed(2)}% - 4px)">
-        <b>${esc(x.t)}</b><small>${faT(x.time)} · ${lenTxt(x.dur)}${x.ok ? " · ✓" : ""}</small></button>`;
+        <b>${esc(x.t)}</b><small>${faT(x.time)} · ${lenTxt(x.dur)}${x.ok ? " · ✓" : moved.includes(x.id) ? " · مربی جابه‌جا کرد" : ""}</small></button>`;
     const sleepBand = (a, b, lbl) => b > a ? `<button type="button" class="cb sleep${(b - a) / 60 * PX < 46 ? " sm" : ""}" data-cal="sleep" style="top:${(a / 60 * PX).toFixed(1)}px;height:${Math.max(28, (b - a) / 60 * PX).toFixed(1)}px;inset-inline-start:2px;width:calc(100% - 4px)"><b>${lbl}</b><small>${faT(n0.bed)} تا ${faT(n0.wake)} · ${lenTxt(((wakeM - bedM) + 1440) % 1440 || 1440)}</small></button>` : "";
     return `<div class="calv"><header><h1>تقویم</h1><p class="sub">${faFull(d)}، ${weekday(d)}${d === t ? "، امروز" : ` · <button class="reset" data-cday="${t}" type="button">برگشت به امروز</button>`}</p></header>
       <div class="wk"><button class="iconbtn" data-cday="${addDays(d, -7)}" type="button" aria-label="هفته قبل">${ARR("m9 6 6 6-6 6")}</button>
         <div class="wkdays" role="group" aria-label="روزهای هفته">${wk.map(x => { const n = ctx.agenda(x).length; return `<button type="button" data-cday="${x}" aria-pressed="${x === d}" class="${x === t ? "today" : ""}"><small>${"یدسچپجش"[wdOf(x)]}</small><b>${faDay(x).split(" ")[0]}</b><i class="dot${n ? "" : " none"}"></i></button>`; }).join("")}</div>
         <button class="iconbtn" data-cday="${addDays(d, 7)}" type="button" aria-label="هفته بعد">${ARR("m15 6-6 6 6 6")}</button></div>
+      <div class="two"><button class="add" data-cev="${addDays(d, 1)}">+ برنامه‌ی ${d === t ? "فردا" : faDay(addDays(d, 1))}: کار و بیرون رفتن</button><button class="add" data-cev="${d}">+ برای ${d === t ? "امروز" : faDay(d)}</button></div>
       <p class="hint">روی هر کار بزن تا ساعت و مدتش را عوض کنی.</p>
       ${U.length ? `<h2>بدون ساعت <small>${fa(U.length)}</small></h2><div class="cu">${U.map(x => `<button type="button" class="cpill${x.ok ? " ok" : ""}" data-cal="${esc(x.id)}" style="--c:${ctx.cv(x.k)}">${x.ok ? "✓ " : ""}${esc(x.t)} <small>${lenTxt(x.dur)}</small></button>`).join("")}</div>` : ""}
       <div class="cgrid" style="height:${24 * PX}px">
@@ -105,6 +107,28 @@ export function calendarModule(ctx) {
     const sh = document.getElementById("sheet");
     sh.querySelectorAll("[data-cdur]").forEach(b => b.onclick = () => { sh.querySelector("input[name=dur]").value = b.dataset.cdur; sh.querySelectorAll("[data-cdur]").forEach(z => z.classList.toggle("on", z === b)); });
   }
+  // «شب قبل از این‌که بخوابم برنامه‌ی کاری فردا و بیرون رفتن‌هامو وارد می‌کنم»: the day's fixed things, one after another,
+  // each with from–to. They become timed tasks of that date (fixed: the planner and the coach work around them).
+  const KINDS = [["work", "کار", "work"], ["out", "بیرون رفتن", "life"], ["meet", "قرار", "people"], ["other", "دیگر", "life"]];
+  function evening(d) {
+    const Q = S().quests.filter(q => q.date === d && q.eve).sort((a, b) => (a.time || "").localeCompare(b.time || "")), c = C();
+    const row = q => { const m = (c.day[d] || {})[q.id]; return `<div class="evr"><span class="num">${faT(q.time)}${m ? "–" + faT(toT(toM(q.time) + m)) : ""}</span><b>${esc(q.t)}</b><small>${(KINDS.find(k => k[0] === q.kind) || KINDS[0])[1]}</small><button type="button" data-evdel="${q.id}" aria-label="حذف">✕</button></div>`; };
+    const read = f => { const tt = String(f.get("t") || "").trim(), fr = f.get("from") || "", to = f.get("to") || "", k = KINDS.find(x => x[0] === f.get("kind")) || KINDS[0];
+      if (!tt || !fr) return false;
+      const id = Math.random().toString(36).slice(2, 10); S().quests.push({ id, t: tt, s: k[2], xp: 10, date: d, time: fr, eve: true, kind: k[0] });
+      const len = to ? (toM(to) - toM(fr) + 1440) % 1440 : 0; if (len > 0) (c.day[d] = c.day[d] || {})[id] = len; return true; };
+    ctx.sheet(`<h3>برنامه‌ی ${weekday(d)} ${faDay(d)}</h3><p class="hint">کارها، قرارها و بیرون رفتن‌ها با ساعت. ثابت می‌مانند و مربی بقیه‌ی روز را دورشان می‌چیند.</p>
+      ${Q.length ? `<div class="evl">${Q.map(row).join("")}</div>` : ""}
+      <label>چه کاری؟</label><input name="t" autocomplete="off" placeholder="مثلاً جلسه با تأمین‌کننده">
+      <div class="seg rep">${KINDS.map((k, i) => `<label><input type="radio" name="kind" value="${k[0]}"${i ? "" : " checked"}><span>${k[1]}</span></label>`).join("")}</div>
+      <div class="two"><div><label>از ساعت</label><input name="from" type="time"></div><div><label>تا ساعت</label><input name="to" type="time"></div></div>
+      <button type="button" class="add" data-evadd>+ ثبت و بعدی</button>`, f => {
+      read(f); (S().eve = S().eve || {})[d] = true; ctx.toast("برنامه‌ی " + faDay(d) + " ثبت شد"); });
+    const sh = document.getElementById("sheet");
+    sh.querySelector("[data-evadd]").onclick = () => { const f = new FormData(sh.querySelector("form")); if (!read(f)) { ctx.toast("اسم و ساعت شروع را بنویس"); return; } (S().eve = S().eve || {})[d] = true; ctx.save(); ctx.render(); evening(d); };
+    sh.querySelectorAll("[data-evdel]").forEach(b => b.onclick = () => { S().quests = S().quests.filter(q => q.id !== b.dataset.evdel); if (c.day[d]) delete c.day[d][b.dataset.evdel]; ctx.save(); ctx.render(); evening(d); });
+    setTimeout(() => sh.querySelector("input[name=t]")?.focus(), 50);
+  }
   // the routine step's time on every day it appears
   function setStep(rid, tm, every) {
     const R = S().routine; if (!R || !rid) return;
@@ -112,9 +136,12 @@ export function calendarModule(ctx) {
   }
 
   function click(t) {
+    const ev = t.closest("[data-cev]"); if (ev) { evening(ev.dataset.cev || addDays(today(), 1)); return true; }
     const a = t.closest("[data-cday],[data-cal]"); if (!a || !t.closest(".calv")) return false;
     if (a.dataset.cday) { view = a.dataset.cday; ctx.render(); setTimeout(scrollIn, 30); return true; }
+    if (a.dataset.cal === "m:coach") { ctx.coachGo(); return true; }
+    if (a.dataset.cal === "e:plan") { evening(addDays(view, 1)); return true; }
     edit(a.dataset.cal); return true;
   }
-  return { page, click, scrollIn, open: d => { view = d || today(); }, night };
+  return { page, click, scrollIn, evening, open: d => { view = d || today(); }, night };
 }

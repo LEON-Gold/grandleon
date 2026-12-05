@@ -4,22 +4,23 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=44";
-import { partsModule, PARTS } from "./parts.js?v=44";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=44";
-import { systemModule, TARGET } from "./system.js?v=44";
-import { coachModule } from "./coach.js?v=44";
-import { syncModule } from "./sync.js?v=44";
-import { assessModule } from "./assess.js?v=44";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=44";
-import { pushModule } from "./push.js?v=44";
-import { overviewModule } from "./overview.js?v=44";
-import { routineModule } from "./routine.js?v=44";
-import { inbodyModule } from "./inbody.js?v=44";
-import { calendarModule } from "./calendar.js?v=44";
-import { plannerModule } from "./planner.js?v=44";
-import { lockModule } from "./lock.js?v=44";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=44";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=45";
+import { partsModule, PARTS } from "./parts.js?v=45";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=45";
+import { systemModule, TARGET } from "./system.js?v=45";
+import { coachModule } from "./coach.js?v=45";
+import { syncModule } from "./sync.js?v=45";
+import { assessModule } from "./assess.js?v=45";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=45";
+import { pushModule } from "./push.js?v=45";
+import { overviewModule } from "./overview.js?v=45";
+import { routineModule } from "./routine.js?v=45";
+import { inbodyModule } from "./inbody.js?v=45";
+import { calendarModule } from "./calendar.js?v=45";
+import { autoGoals, checkLine } from "./autogoal.js?v=45";
+import { plannerModule } from "./planner.js?v=45";
+import { lockModule } from "./lock.js?v=45";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=45";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -240,7 +241,7 @@ const qRead = (f, s, q) => Object.assign(q, { t: f.get("t").trim(), s, xp: Math.
 const goalCard = all => g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:${cv(g.s)}">
     <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.end ? ` · ${fa(g.days || dbt(g.start || g.end, g.end))} روز · تا ${faDayJ(g.end)} · ${dbt(today(), g.end) >= 0 ? fa(dbt(today(), g.end)) + " روز مانده" : "زمانش گذشته"}` : g.when ? " · تا " + esc(g.when) : ""}</div>${g.why ? `<small class="gwhy">${esc(g.why)}</small>` : ""}</div><span class="pct num">${fa(p)}٪</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
-    <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}${s.due ? `<small class="due${!s.ok && s.due < today() ? " late" : ""}">تا ${faDayJ(s.due)}</small>` : ""}</span></li>`).join("")}</ul>
+    <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}${s.due ? `<small class="due${!s.ok && s.due < today() ? " late" : ""}">${s.ok && s.auto ? "خودش تیک خورد · " : s.miss ? "نرسید · " : ""}تا ${faDayJ(s.due)}</small>` : ""}${s.check ? `<small class="chk">${esc(checkLine(s))}</small>` : ""}</span></li>`).join("")}</ul>
     ${all ? `<form class="addstep" data-g="${g.id}"><input name="t" placeholder="قدم تازه…" autocomplete="off"><button class="btn ghost">افزودن</button></form>` : ""}
   </section>`; };
 function goals(all) {
@@ -316,7 +317,7 @@ const inbody = inbodyModule({
 });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
-  get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), save: () => save(), render: () => render(), toast: t => toast(t),
+  get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
 });
 const planner = plannerModule({
@@ -339,11 +340,36 @@ const sync = syncModule({
   replace: x => { S = x; const { mt, ...r } = S; lastJ = JSON.stringify(r); localStorage.setItem(KEY, JSON.stringify(S)); render(); },
 });
 
+// goal steps that reached their number tick themselves (autogoal.js); points as for a hand tick
+function goalsTick() {
+  const L = autoGoals(S, { routine, sys }); if (!L.length) return;
+  for (const { g, s } of L) gain(25, g.s);
+  toast(L.length === 1 ? `قدم هدف خودش تیک خورد: «${L[0].s.t}»` : `${fa(L.length)} قدم هدف خودشان تیک خوردند`);
+}
+// missed steps of today get a new time (planner.reflow), and «روتین من» is read again; on open, on return and every 10 minutes
+function keepUp() {
+  try { const m = planner.reflow(); if (m.length) { save(); render(); push.soon && push.soon(); toast(m.length === 1 ? `«${m[0].t}» عقب افتاد؛ مربی ساعت ${m[0].time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])} گذاشت` : `${fa(m.length)} کار عقب افتاده ساعت تازه گرفتند`); } } catch {}
+  routine.refresh();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) keepUp(); });
+setInterval(() => { if (!document.hidden) keepUp(); }, 10 * 60e3);
+
+// home: the morning talk with the coach after waking, and tomorrow's plan in the evening
+function dayCards() {
+  const t = today(), A = planner.agenda(t), m = A.find(x => x.src === "m"), e = A.find(x => x.src === "e"), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  const toMin = x => { const [h, mm] = x.split(":").map(Number); return h * 60 + mm; };
+  let h = "";
+  if (m && !m.ok && nm >= toMin(m.time) - 15 && now.getHours() < 14) h += `<section class="card inv daycard"><small>صبح بخیر</small><b>اول با مربی: برنامه‌ی امروز را بچینیم</b><p>کارها و بیرون رفتن‌هایی که دیشب وارد کردی، باشگاه و وعده‌ها همه پیش مربی می‌رود.</p><div class="two"><button class="btn" data-coach="go">برو پیش مربی</button><button class="btn ghost" data-coach="paste">وارد کن</button></div></section>`;
+  if (e && !e.ok && nm >= toMin(e.time) - 120) h += `<section class="card daycard"><small>قبل از خواب</small><b>برنامه‌ی کاری و بیرون رفتن‌های فردا</b><p>با ساعت واردشان کن تا مربی فردا را دورشان بچیند.</p><button class="btn wide" data-cev="${addD(t, 1)}">وارد کردن برنامه‌ی فردا</button></section>`;
+  return h;
+}
+
 function render() {
+  goalsTick();
   { const w = PARTS.body.find(p => p.id === "body.water"); if (w) w.target = (S.body && S.body.waterGoal) || 8; } // the water goal from «روتین من»
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
-  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + `<button class="add" data-tab="cal">تقویم روز ›</button>` + sys.panel(DIMS, cv) + quests() + goals(false)
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + dayCards() + intake() + ov.page() : tab === "today" ? hero() + `<button class="add" data-tab="cal">تقویم روز ›</button>` + sys.panel(DIMS, cv) + quests() + goals(false)
     : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : tab === "cal" ? cal.page() : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
@@ -456,7 +482,7 @@ function hashSeed() {
   try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
 // «ورود» (lock.js): the six-digit door in front of everything
-const lock = lockModule({ get S() { return S; }, save: () => save(), toast: t => toast(t), opened: () => { lastTab = ""; render(); inbody.importHash(); } });
+const lock = lockModule({ get S() { return S; }, save: () => save(), toast: t => toast(t), opened: () => { lastTab = ""; render(); inbody.importHash(); keepUp(); } });
 lock.gate(); if (!document.getElementById("lock")) inbody.importHash();
 seed().then(() => sync.start());
 pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });

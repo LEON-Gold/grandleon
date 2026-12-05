@@ -3,14 +3,14 @@
 // Each timed task (every day or one day) becomes a reminder at its time (or a few minutes before); the System's timed
 // quests for today too; the morning coach and the night review are optional. The whole coming 14 days are sent at once
 // whenever they change. The server access key is made by the first device and kept in the synced data (S.pushKey).
-import { today, addDays } from "./jdate.js?v=44";
+import { today, addDays } from "./jdate.js?v=45";
 
 const API = "https://api.leongold.net/api/gl/push", LK = "grandleon.push";
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };
 const faT = t => t.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
 
 export function pushModule(ctx) {
-  const S = () => ctx.S, P = () => (S().pushPrefs = S().pushPrefs || { lead: 0, am: false, pm: false });
+  const S = () => ctx.S, P = () => (S().pushPrefs = S().pushPrefs || { lead: 0, am: true, pm: true });
   const local = () => { try { return JSON.parse(localStorage.getItem(LK)) || {}; } catch { return {}; } };
   const setLocal = v => localStorage.setItem(LK, JSON.stringify(v));
   const can = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -50,10 +50,9 @@ export function pushModule(ctx) {
     for (let i = 0; i < 14; i++) {
       const d = addDays(t, i);
       // the day's agenda (planner.js): own tasks with their own or planned time, today's System quests, the routine's steps
-      for (const q of ctx.agenda(d)) if (q.time && !q.ok)
+      for (const q of ctx.agenda(d)) if (q.time && !q.ok && (q.src !== "m" || pr.am !== false) && (q.src !== "e" || pr.pm !== false))
         add(d, q.time, (q.src || "q") + ":" + q.id + ":" + d, faT(q.time) + " · " + q.t, (q.src === "r" ? "روتین" : q.sys ? "مأموریت سیستم" : (ctx.DIMS[q.k] || ["کار"])[0]) + (lead ? ` · ${faT(String(pr.lead))} دقیقه‌ی دیگر` : ""));
-      if (pr.am) add(d, "08:00", "am:" + d, "صبح بخیر · وقت مربی", "برو پیش مربی و مأموریت‌های امروز را بگیر.");
-      if (pr.pm) add(d, "21:30", "pm:" + d, "مرور امشب", "روزت را با مربی مرور کن؛ دو دقیقه.");
+
     }
     return out.sort((a, b) => a.at - b.at);
   }
@@ -71,8 +70,8 @@ export function pushModule(ctx) {
     const pr = P(), st = isOn();
     return `<div class="synccard"><div class="lv"><span><i id="pushdot" data-s="${st ? "ok" : ""}"></i> یادآور روی گوشی</span><b>${st ? "روشن" : "خاموش"}</b></div>
       ${st ? `<label>چه وقت خبرم کند؟</label><select data-pl>${[0, 5, 10, 15, 30].map(v => `<option value="${v}"${+pr.lead === v ? " selected" : ""}>${v ? faT(String(v)) + " دقیقه قبل" : "سر ساعت"}</option>`).join("")}</select>
-        <label class="ckl"><input type="checkbox" data-pp="am"${pr.am ? " checked" : ""}> هر صبح ساعت ۸: وقت مربی</label>
-        <label class="ckl"><input type="checkbox" data-pp="pm"${pr.pm ? " checked" : ""}> هر شب ساعت ۲۱:۳۰: مرور روز</label>
+        <label class="ckl"><input type="checkbox" data-pp="am"${pr.am ? " checked" : ""}> هر صبح بعد از بیداری: وقت مربی</label>
+        <label class="ckl"><input type="checkbox" data-pp="pm"${pr.pm ? " checked" : ""}> هر شب ۴۵ دقیقه قبل از خواب: برنامه‌ی فردا</label>
         <div class="two"><button class="add" data-push="test">آزمایش</button><button class="add" data-push="off">خاموش در این دستگاه</button></div>`
       : `<small class="hint">${standalone() || !/iPhone|iPad/.test(navigator.userAgent) ? "کارهایی که ساعت دارند، سر ساعت روی گوشی خبرت می‌کنند." : "روی آیفون فقط وقتی اپ از آیکون صفحه‌ی اصلی باز شده باشد کار می‌کند."}</small>
         <button class="add" data-push="on">روشن کردن یادآورها</button>`}</div>`;

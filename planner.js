@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=44";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=45";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -30,7 +30,7 @@ export function plannerModule(ctx) {
   function agenda(d) {
     const s = S(), t = today(), y = ctx.sys.state(), L = [];
     for (const q of s.quests) if (!q.date || q.date === d) L.push({ id: q.id, t: q.t, k: q.s, time: planned(d, q.id) || q.time || "", own: !!q.time, ok: d === t && s.done.includes(q.id), src: "q" });
-    if (d === t) for (const q of y.q) if (!q.pen) L.push({ id: "s:" + q.id, t: q.t, k: q.k, time: q.time || planned(d, "s:" + q.id), own: !!q.time, ok: !!q.done, sys: true, src: "s" });
+    if (d === t) for (const q of y.q) if (!q.pen) L.push({ id: "s:" + q.id, t: q.t, k: q.k, time: planned(d, "s:" + q.id) || q.time || "", own: !!q.time, ok: !!q.done, sys: true, src: "s" });
     for (const r of ctx.routine.stepsOn(d)) { const tm = planned(d, r.id) || r.time; L.push({ ...r, time: tm, own: !!tm, src: "r" }); }
     // courses: every class day between start and end, and the start day itself (parts.js schedule)
     const C = ((s.parts || {})["mind.courses"] || {}).items || [];
@@ -38,10 +38,37 @@ export function plannerModule(ctx) {
       const wd = new Date(d + "T12:00").getDay(), cls = (c.days || []).includes(wd);
       if (cls || d === c.start) L.push({ id: "c:" + c.id, t: (cls ? "کلاس «" : "شروع دوره‌ی «") + c.t + "»", k: "mind", time: planned(d, "c:" + c.id) || c.time || "", own: !!(planned(d, "c:" + c.id) || c.time), dur: c.dur || 90, ok: false, src: "c" });
     }
+    // the day's two talks with the coach (owner 2026-12-05: «هر روز باید بعد از بیداری با مربی ارتباط داشته باشم» and
+    // «شب قبل از این‌که بخوابم برنامه‌ی کاری فردا و بیرون رفتن‌هامو وارد می‌کنم»): after waking, and 45 minutes before bed
+    { const sl = s.body.sleep, st = ctx.routine.stepsOn(d), ov = DP()[d] || {};
+      const wk = ov.wake || (st.find(x => /بیدار/.test(x.t) && x.time) || {}).time || sl.wake || "07:00";
+      let bm = toM(ov.sleep || (st.find(x => /^(?!.*بیدار).*خواب/.test(x.t) && x.time) || {}).time || sl.bed || "23:30"); if (bm < 720) bm += 1440;
+      L.push({ id: "m:coach", t: "گفت‌وگوی صبح با مربی", k: "meaning", time: planned(d, "m:coach") || toT(toM(wk) + 15), own: true, dur: 10, ok: (s.coachDay || "") === d || (d === t && y.ai === t), src: "m" });
+      L.push({ id: "e:plan", t: "برنامه‌ی کاری و بیرون رفتن‌های فردا", k: "work", time: planned(d, "e:plan") || toT(Math.min(1439, bm - 45)), own: true, dur: 10, ok: !!(s.eve || {})[addDays(d, 1)], src: "e" }); }
     // lengths set on «تقویم» (calendar.js): this date's first, then the item's own
     const cal = s.cal || {}, dd = (cal.day || {})[d] || {}, cd = cal.dur || {};
     for (const x of L) { const m = dd[x.id] || cd[x.id]; if (m) x.dur = m; }
     return L;
+  }
+
+  // «اگه عقب افتاد مربی با صلاحدیدش زمان براش تعیین کنه»: today's steps that were missed (20 minutes past their start, not
+  // done) get a new time in the next free slot before bed, around everything still ahead. The owner's own timed tasks
+  // (appointments, outings) and classes stay where they are. Returns what moved.
+  function reflow() {
+    const s = S(), d = today(), now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    if (!s.reflow || s.reflow.d !== d) s.reflow = { d, ids: [] };
+    const A = agenda(d), sl = s.body.sleep; let bed = toM(sl.bed || "23:30"); if (bed < 720) bed += 1440;
+    const movable = x => !x.ok && x.time && x.kind !== "water" && !/بیدار|^(?!.*بیدار).*خواب/.test(x.t) && (x.src === "r" || x.src === "s" || x.src === "m" || (x.src === "q" && !x.own));
+    const late = A.filter(x => movable(x) && toM(x.time) + 20 < nowM);
+    if (!late.length) return [];
+    const busy = A.filter(x => x.time && !late.includes(x) && toM(x.time) + (x.dur || 20) > nowM && x.kind !== "water").map(x => [toM(x.time), toM(x.time) + (x.dur || durOf(x.t, x.k)) + 10]);
+    const end = Math.min(1439, bed - 30), out = [];
+    const free = (from, len) => { let t = Math.ceil(from / 15) * 15; for (let n = 0; n < 200 && t + len <= end; n++) { const hit = busy.find(([a, b]) => t < b && t + len > a); if (!hit) return t; t = Math.ceil(hit[1] / 15) * 15; } return -1; };
+    for (const x of late.sort((a, b) => (b.kind === "workout") - (a.kind === "workout") || (b.dur || 0) - (a.dur || 0))) {
+      const len = x.dur || durOf(x.t, x.k), at = free(nowM + 10, len); if (at < 0) continue;
+      (DP()[d] = DP()[d] || {})[x.id] = toT(at); busy.push([at, at + len + 10]); if (!s.reflow.ids.includes(x.id)) s.reflow.ids.push(x.id); out.push({ t: x.t, time: toT(at) });
+    }
+    return out;
   }
 
   // the owner's best hours: when points were earned over the last 30 days (3-hour window with the most)
@@ -108,7 +135,7 @@ export function plannerModule(ctx) {
     const A = agenda(d), m = DP()[d] = DP()[d] || {}; let n = 0;
     for (const p of list || []) { const tm = /^\d{1,2}:\d{2}$/.test(p.time || "") ? p.time.padStart(5, "0") : ""; if (!tm || !p.t) continue;
       const a = A.find(x => x.t === p.t) || A.find(x => x.t.includes(p.t) || p.t.includes(x.t));
-      if (a && a.src === "r") continue; if (a && a.own) continue;
+      if (a && a.src === "r" && d !== today()) continue; if (a && a.own && a.src !== "m") continue;
       if (a) m[a.id] = tm; else S().quests.push({ id: uid(), t: String(p.t), s: "work", xp: 20, date: d, time: tm }); n++; }
     ctx.save(); ctx.render(); ctx.push.soon(); return n;
   }
@@ -119,5 +146,5 @@ export function plannerModule(ctx) {
     else if (v === "coach") { ctx.closeSheet(); ctx.coach.goPlan(draft); }
     return true;
   }
-  return { agenda, build, sheetFor, click, applyCoach, planned };
+  return { agenda, build, sheetFor, click, applyCoach, planned, reflow };
 }

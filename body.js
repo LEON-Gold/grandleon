@@ -5,7 +5,7 @@
 //  خواب: target bed and wake times, each night logged (bed, wake, how it felt), an alarm on the phone through a Shortcut
 //        (iPhone) or the clock app (Android), and the bedtime as a daily event in the phone's calendar (.ics).
 // Data: S.body = { diet: {plans, days}, workout: {plans, days}, sleep: {bed, wake, nights} } (see blank()).
-import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=44";
+import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=45";
 
 export const blank = () => ({ diet: { plans: [], days: {} }, workout: { plans: [], days: {} }, sleep: { bed: "23:30", wake: "07:00", nights: {} } });
 const uid = () => Math.random().toString(36).slice(2, 10);

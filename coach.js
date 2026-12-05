@@ -2,8 +2,8 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=44";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=44";
+import { dimScore } from "./score.js?v=45";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=45";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -20,10 +20,11 @@ const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، د�
 - اگر screeningFlags خالی نیست، مهربان و جدی باش، فشار را کم کن و پیشنهاد کن با روان‌شناس یا مشاور صحبت کنم؛ تشخیص نده.
 - «body.composition» آخرین آزمایش ترکیب بدن من است (InBody: وزن، عضله‌ی اسکلتی، چربی، درصد چربی، BMI، چربی احشایی، متابولیسم پایه، با محدوده‌ی نرمال و هدف‌های همان برگه) و «آزمایش قبلی». هر عددی که بیرون از نرمال است اولویت بدن است: برای کم کردن چربی و نگه داشتن یا بالا بردن عضله، مأموریت‌های بدن را با روتین و برنامه‌ی تمرین و رژیمم هماهنگ کن (پیاده‌روی، تمرین سر وقت، آب، خواب، رعایت وعده‌ها) و روند وزن ۳۰ روز اخیر را در نظر بگیر. اگر آزمایش قدیمی است (بیش از ۴ هفته)، یک آزمایش تازه پیشنهاد کن.
 - توصیه‌ی پزشکی، دارویی یا رژیم سخت نده؛ رژیم و تمرین فقط از برنامه‌ی مربی‌ام.
+- صبح بعد از بیداری: «todayCalendar» تقویم امروز من است (روتین، باشگاه، وعده‌ها، کلاس‌ها و کارها و بیرون رفتن‌هایی که شب قبل وارد کرده‌ام، با ساعت و مدت). کارهایی که own=true دارند قرارهای من‌اند و ثابت‌اند؛ مأموریت‌ها را دور آن‌ها بچین. اگر چیزی عقب افتاده یا جا نمی‌شود، در plan برایش ساعت تازه بده.
 - شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
 
 شکل جواب: اول یک پیام کوتاه فارسی برای من (۲ تا ۴ جمله). بعد دقیقاً یک بلوک \`\`\`json به این شکل:
-{"brief":"دو سه جمله: چه می‌بینی و چرا این مأموریت‌ها","focus":"مهم‌ترین کار امروز در یک خط","quests":[{"t":"","why":"","dim":"body|mind|psyche|work|money|people|meaning|life","xp":20,"time":"","cand":""}],"review":"","tomorrow":""}
+{"brief":"دو سه جمله: چه می‌بینی و چرا این مأموریت‌ها","focus":"مهم‌ترین کار امروز در یک خط","quests":[{"t":"","why":"","dim":"body|mind|psyche|work|money|people|meaning|life","xp":20,"time":"","cand":""}],"plan":[{"t":"عنوان دقیقاً مثل todayCalendar","time":"HH:MM"}],"review":"","tomorrow":""}
 صبح review و tomorrow را خالی بگذار. شب quests را خالی بگذار مگر بخواهم.`;
 
 export function coachModule(ctx) {
@@ -66,11 +67,14 @@ export function coachModule(ctx) {
       lastNotes: (y.notes || []).slice(-3),
       focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
+      todayCalendar: ctx.planner.agenda(t).filter(x => x.src !== "m" && x.src !== "e").sort((a, b) => (a.time || "99").localeCompare(b.time || "99")).map(x => ({ t: x.t, time: x.time || "", minutes: x.dur || "", own: !!x.own && x.src === "q", done: !!x.ok, moved: ((s.reflow || {}).d === t && (s.reflow.ids || []).includes(x.id)) || undefined })),
+      tomorrowEntered: s.quests.filter(q => q.date === addDays(t, 1) && q.time).map(q => ({ t: q.t, time: q.time })),
     };
   }
 
   async function go() {
     const mode = new Date().getHours() >= 17 ? "evening" : "morning";
+    if (mode === "morning") { S().coachDay = today(); planFor = today(); ctx.save(); } else planFor = null;
     const text = RULES + "\n\n" + (mode === "evening" ? "الان شب است: روزم را مرور کن." : "الان صبح است: مأموریت‌های امروزم را بده.") + "\n\nداده‌های من:\n" + JSON.stringify(data(mode));
     let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
     if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
@@ -96,9 +100,16 @@ export function coachModule(ctx) {
 - هدف ساده و مشخص: یک جمله‌ی کوتاه، با عدد و خط پایان روشن، که بشود گفت رسیدم یا نه (مثلاً «۶ کیلو چربی کم کنم» نه «سالم‌تر شوم»). شدنی، نه رؤیایی.
 - days: مدت هدف به روز (۱۴ تا ۱۸۰)، به اندازه‌ی واقعی همان کار.
 - برای هر هدف ۳ تا ۵ قدم ساده و پشت‌سرهم؛ هر قدم days خودش را دارد (چند روز از امروز تا آن قدم تمام شود؛ قدم آخر = days هدف).
+- هر قدمی که با داده‌های روزانه‌ی اپ سنجیدنی است check بگیرد تا اپ خودش وقتی رسید تیکش بزند (از شروع هدف تا days آن قدم سنجیده می‌شود). m یکی از این‌ها:
+  weight (آخرین وزن، کیلو) · pbf (درصد چربی آخرین InBody) · fat (کیلو چربی) · smm (کیلو عضله) · visceral · bmi · inbody (تعداد آزمایش بدن) ·
+  workouts (تعداد روزهای تمرین) · dietDays (روزهای رژیم کامل) · waterDays (روزهای آب کامل) · sleepDays (شب‌های ۷ ساعت+) · routineDays (روزهای روتین کامل) ·
+  focusMin (دقیقه‌ی تمرکز) · quests (تعداد مأموریت‌های انجام‌شده) · streak (روز زنجیره) ·
+  metric با part از این‌ها: mind.study (دقیقه مطالعه)، work.deep (ساعت کار عمیق)، psyche.calm (دقیقه مدیتیشن)، life.fun (ساعت تفریح)، body.water (لیوان) — جمع روزها ·
+  track با part از این‌ها: mind.courses / mind.books / mind.skills / money.save و item = اسم همان مورد در داده‌ها — مقدار have آن.
+  op: ">=" یا "<=" ؛ v: عدد. برای metric و track یک name کوتاه و unit هم بده. قدمی که سنجیدنی نیست check نگیرد.
 - اگر هدف یک بخش با یکی از «goals» فعلی من یکی است، id آن را در same بگذار تا همان به‌روز شود.
 - عدد یا چیزی از خودت نساز؛ اگر داده‌ی یک بخش کم است، هدف را کوچک و شروعی بگذار.
-شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","goals":[{"t":"","dim":"body|mind|psyche|work|money|people|meaning|life","why":"","days":60,"same":"","steps":[{"t":"","days":14}]}]}`;
+شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","goals":[{"t":"","dim":"body|mind|psyche|work|money|people|meaning|life","why":"","days":60,"same":"","steps":[{"t":"","days":14,"check":{"m":"workouts","op":">=","v":12}}]}]}`;
     const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
     let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
     if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
@@ -110,7 +121,8 @@ export function coachModule(ctx) {
       const days = Math.max(7, Math.min(365, Math.round(+o.days) || 30)), k = DIMS_FA[o.dim] ? o.dim : "life", end = addDays(t, days);
       const old = s.goals.find(g => g.id === o.same) || s.goals.find(g => g.t === String(o.t));
       const steps = (o.steps || []).filter(z => z && z.t).slice(0, 6).map(z => { const was = old && old.steps.find(x => x.t === String(z.t));
-        return { id: was ? was.id : uid(), t: String(z.t), ok: was ? was.ok : false, due: addDays(t, Math.max(1, Math.min(days, Math.round(+z.days) || days))) }; });
+        const c = z.check && typeof z.check === "object" && z.check.m && isFinite(+z.check.v) ? { m: String(z.check.m), op: z.check.op === "<=" ? "<=" : ">=", v: +z.check.v, part: z.check.part ? String(z.check.part) : "", item: z.check.item ? String(z.check.item) : "", name: z.check.name ? String(z.check.name) : "", unit: z.check.unit ? String(z.check.unit) : "" } : null;
+        return { id: was ? was.id : uid(), t: String(z.t), ok: was ? was.ok : false, due: addDays(t, Math.max(1, Math.min(days, Math.round(+z.days) || days))), ...(c ? { check: c } : {}) }; });
       const g = old || { id: uid() }; Object.assign(g, { t: String(o.t), s: k, why: String(o.why || ""), start: old && old.start || t, end, days, when: faFull(end), steps: steps.length ? steps : g.steps || [], ai: true });
       if (!old) s.goals.push(g); n++; }
     return n;

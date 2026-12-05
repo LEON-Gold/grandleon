@@ -4,9 +4,10 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=44";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=45";
 
-const GYM = "https://api.leongold.net/api/gym/";
+const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
+const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -152,6 +153,7 @@ export function routineModule(ctx) {
       <p class="sub">تیک‌های هر روز جدا ذخیره می‌شوند${kind ? " و با «روتین روزانه» یکی‌اند" : ""}. روزهای قبل و بعد را از نوار تاریخ بالا ببین.</p>
       ${kind ? `<div class="two"><button class="add" data-sub="routine">کل روتین روزانه ›</button><button class="add" data-rt="plans">برنامه‌ها و PDF ›</button></div>` : `<button class="add" data-rt="add">+ قدم تازه برای ${esc(WDN[wd])}</button>
       <div class="two"><button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button><button class="add" data-rt="gym">${r.src === "gym" ? "دوباره آوردن از «روتین من»" : "آوردن از «روتین من»"}</button></div>
+      ${r.src === "gym" ? tok() ? `<p class="sub">وصل به «روتین من» · هر بار که اپ باز شود خودش به‌روز می‌شود.</p><div class="two"><button class="add" data-rt="sync">الان به‌روز کن</button><button class="add" data-rt="unlink">قطع اتصال</button></div>` : `<p class="sub">به «روتین من» وصل نیست؛ با «دوباره آوردن» وصل شو تا خودش به‌روز شود.</p>` : ""}
       <button class="add danger" data-rt="drop">پاک کردن روتین</button>`}</div>`;
   }
   // the supplements of the «رژیم» plan from «روتین من», ticked like the rest of the diet
@@ -237,7 +239,9 @@ export function routineModule(ctx) {
       if (r.status === 401) return ctx.toast("نام کاربری یا رمز درست نیست"); if (r.status === 429) return ctx.toast("چند بار اشتباه شد؛ ربع ساعت دیگر"); if (!r.ok) throw 0;
       const { token } = await r.json(), H = { Authorization: "Bearer " + token };
       const d = await (await fetch(GYM + "data", { headers: H })).json();
-      fetch(GYM + "logout", { method: "POST", headers: H }).catch(() => {});
+      // stay linked (owner 2026-12-05: «زمان باشگاه و این‌ها رو هم تو تقویم باید بیاد از همون روتین من»): the session token
+      // (not the password) stays on this device only, and the plan is read again whenever the app opens
+      try { localStorage.setItem(TK, token); } catch {}
       const x = fromGym(d.data); if (!x) return ctx.toast("در «روتین من» هنوز برنامه‌ای نیست");
       const log = R() ? R().log : {};
       ctx.S.routine = { ...x, src: "gym", at: Date.now(), log }; view = today();
@@ -245,6 +249,24 @@ export function routineModule(ctx) {
       ctx.save(); ctx.render(); ctx.toast("روتین آمد" + (more.length ? "؛ تنظیم شد: " + more.join("، ") : ": " + x.title));
     } catch { ctx.toast("به سرور «روتین من» وصل نشد؛ دوباره امتحان کن"); }
   }
+  // read «روتین من» again (at most every 15 minutes) and apply it everywhere; silent unless it changed
+  let busy = false;
+  async function refresh(force) {
+    const r = R(), k = tok(); if (!k || !r || r.src !== "gym" || busy || (!force && Date.now() - (r.at || 0) < 15 * 60e3)) return false;
+    busy = true;
+    try {
+      const res = await fetch(GYM + "data", { headers: { Authorization: "Bearer " + k } });
+      if (res.status === 401) { try { localStorage.removeItem(TK); } catch {} ctx.toast("اتصال به «روتین من» تمام شد؛ یک بار دوباره وارد شو"); ctx.render(); return false; }
+      if (!res.ok) return false;
+      const d = await res.json(), x = fromGym(d.data); if (!x) return false;
+      const before = JSON.stringify(R().days);
+      ctx.S.routine = { ...x, src: "gym", at: Date.now(), log: R().log };
+      spreadGym(ctx.S, d.data, x); ctx.save();
+      if (JSON.stringify(x.days) !== before) { ctx.render(); if (force) ctx.toast("«روتین من» به‌روز شد"); } else if (force) ctx.toast("«روتین من» تغییری نداشت");
+      return true;
+    } catch { return false; } finally { busy = false; }
+  }
+  function unlink() { const k = tok(); if (k) fetch(GYM + "logout", { method: "POST", headers: { Authorization: "Bearer " + k } }).catch(() => {}); try { localStorage.removeItem(TK); } catch {} ctx.toast("اتصال به «روتین من» قطع شد"); ctx.render(); }
   function blank() {
     const sl = ctx.S.body.sleep, b = (t, h, kind = "step", extra = {}) => ({ id: uid(), h, t, detail: "", kind, ex: null, menus: null, water: 0, ...extra });
     ctx.S.routine = { title: "روتین من", src: "own", at: Date.now(), log: {}, days: [0, 1, 2, 3, 4, 5, 6].map(wd => ({ label: WDN[wd], steps: [
@@ -258,6 +280,8 @@ export function routineModule(ctx) {
     if (D.rt === "gym") gym(); else if (D.rt === "blank") blank(); else if (D.rt === "add") add(); else if (D.rt === "copy") copy();
     else if (D.rt === "drop") { if (confirm("روتین پاک شود؟")) { ctx.S.routine = null; ctx.save(); ctx.render(); } }
     else if (D.rday) { view = D.rday; ctx.render(); }
+    else if (D.rt === "sync") refresh(true);
+    else if (D.rt === "unlink") unlink();
     else if (D.rt === "plans") { classic = true; ctx.render(); scrollTo(0, 0); }
     else if (D.rt === "reset") { const g = rec(view); g.done = {}; g.menu = {}; g.ex = {}; g.water = 0; mirror(view); ctx.save(); ctx.render(); }
     else if (D.rsupp) { const B = ctx.S.body, r = B.diet.days[view] || (B.diet.days[view] = { done: [] }); r.done = r.done.includes(D.rsupp) ? r.done.filter(x => x !== D.rsupp) : [...r.done, D.rsupp]; ctx.save(); ctx.render(); }
@@ -277,5 +301,5 @@ export function routineModule(ctx) {
     }
     return true;
   }
-  return { card, page, has, classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
+  return { card, page, has, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
 }

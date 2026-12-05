@@ -904,3 +904,10 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .durq button.on { background: var(--g-soft); border-color: #D4AF6A; color: #E2C285; }
 .calv .cb.sm { flex-direction: row; align-items: center; gap: 6px; padding: 2px 8px; }
 .calv .cb.sm b { flex: 0 1 auto; } .calv .cb.sm small { flex: 1 1 0; min-width: 0; }
+.daycard { display: grid; gap: 6px; margin-bottom: 10px; } .daycard small { opacity: .75; font-size: calc(var(--k) * .74); } .daycard b { font-size: calc(var(--k) * 1.1); } .daycard p { margin: 0; font-size: calc(var(--k) * .82); opacity: .85; }
+.goal .steps .chk { display: block; color: #E2C285; font-size: calc(var(--k) * .68); }
+.evl { display: grid; gap: 6px; margin: 4px 0 10px; }
+.evr { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.evr span { color: #D4AF6A; font-weight: 700; font-size: .85rem; } .evr small { color: var(--mute); font-size: .75rem; }
+.evr button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--mute); cursor: pointer; }
+.tabs button span { white-space: nowrap; }
