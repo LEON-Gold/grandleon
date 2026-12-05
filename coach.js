@@ -53,6 +53,7 @@ export function coachModule(ctx) {
         measures: { ...s.assess.cur.res.body.extra, ...s.assess.cur.res.psyche.extra, ...s.assess.cur.res.work.extra, ...s.assess.cur.res.people.extra, ...s.assess.cur.res.meaning.extra }, screeningFlags: s.assess.cur.res.flags,
         history: (s.assess.hist || []).slice(-6) } : "هنوز ارزیابی نشده",
       lastNotes: (y.notes || []).slice(-3),
+      focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
     };
   }

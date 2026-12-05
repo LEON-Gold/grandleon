@@ -11,7 +11,7 @@ import { systemModule, TARGET } from "./system.js";
 import { coachModule } from "./coach.js";
 import { syncModule } from "./sync.js";
 import { assessModule } from "./assess.js";
-import { faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js";
 import { pushModule } from "./push.js";
 import { overviewModule } from "./overview.js";
 import { enter, pullToRefresh, fitViewport } from "./fx.js";
@@ -98,7 +98,10 @@ function rollDay() {
   S.done = []; S.day = today(); save();
 }
 
+// every earned point is also a time stamp for the activity map (S.acts, last 60 days)
+function act(k) { S.acts = S.acts || []; S.acts.push({ ts: Date.now(), k: k || "" }); const lim = Date.now() - 60 * 864e5; if (S.acts[0] && S.acts[0].ts < lim) S.acts = S.acts.filter(a => a.ts >= lim); }
 function gain(xp, k) {
+  if (xp > 0) act(k);
   S.xp += xp; if (k) S.stats[k] = Math.max(0, S.stats[k] + Math.sign(xp) * Math.max(1, Math.round(Math.abs(xp) / 10)));
   let up = false;
   while (S.xp >= need(S.lv)) { S.xp -= need(S.lv); S.lv++; up = true; }
@@ -296,7 +299,8 @@ const assess = assessModule({
 
 // «خانه»: the Overview dashboard (overview.js)
 const ov = overviewModule({
-  get S() { return S; }, get sys() { return sys; }, fa, esc, cv, DIMS, faDate, faDay, rank: rankOf, toast: t => toast(t),
+  get S() { return S; }, get sys() { return sys; }, fa, esc, cv, DIMS, faDate, faDay, g2j, rank: rankOf, toast: t => toast(t),
+  save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), act: k => act(k),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
@@ -339,6 +343,7 @@ document.addEventListener("click", e => {
   const qd = e.target.closest("[data-qdel]");
   if (qd) { if (confirm("این کار حذف شود؟")) { S.quests = S.quests.filter(x => x.id !== qd.dataset.qdel); S.done = S.done.filter(x => x !== qd.dataset.qdel); $("#sheet").hidden = true; save(); render(); } return; }
   if (push.click(e.target)) return;
+  if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;
   const g = e.target.closest("[data-sub],[data-act=back-dim]");
