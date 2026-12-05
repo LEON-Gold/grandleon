@@ -768,3 +768,10 @@ html.locked, html.locked body { overflow: hidden !important; }
 #lock::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 45% at 50% 62%, rgba(10,10,11,.75), transparent 75%); }
 .lk-in { z-index: 1; } .lk-pad button { background: rgba(16,16,18,.78); } .lk-sub { color: #a39d92; }
 .lk-pad .lk-face { border-color: transparent; background: transparent; color: #D4AF6A; }
+.wdays { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.wd { position: relative; } .wd input { position: absolute; opacity: 0; pointer-events: none; }
+.wd span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card2); cursor: pointer; font-size: calc(var(--k) * .8); }
+.wd input:checked + span { background: var(--g-soft); border-color: var(--champagne-500); color: var(--champagne-400); }
+.wd input:focus-visible + span { outline: 2px solid var(--champagne-500); }
+.titem .sched { display: block; color: var(--champagne-400); }
+label.ckl:has(input:not(:checked)) + .endp { display: none; }

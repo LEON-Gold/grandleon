@@ -10,8 +10,8 @@
 //   projects work projects with a deadline and their tasks
 //   text     writing that changes slowly (vision, values)
 // Data: S.parts[partId] (each kind's own shape, see blank()).
-import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=37";
-import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=37";
+import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=38";
+import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=38";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
 const money = n => Math.round(n).toLocaleString("fa-IR");
@@ -31,7 +31,7 @@ export const PARTS = {
   mind: [
     { id: "mind.pick", kind: "pick", name: "کتاب برای من", about: "چند سؤال درباره‌ی سلیقه‌ات، و پنج کتاب پیشنهادی" },
     { id: "mind.books", kind: "track", name: "کتاب‌ها", about: "چه می‌خوانم، چقدر مانده", unit: "صفحه", sub: "نویسنده", statuses: ["می‌خواهم بخوانم", "در حال خواندن", "خواندم"] },
-    { id: "mind.courses", kind: "track", name: "دوره‌ها و یادگیری", about: "دوره‌ها، کلاس‌ها، آموزش‌ها", unit: "جلسه", sub: "کجا / استاد", statuses: ["برنامه دارم", "در حال یادگیری", "تمام شد"] },
+    { id: "mind.courses", kind: "track", name: "دوره‌ها و یادگیری", about: "دوره‌ها، کلاس‌ها، آموزش‌ها", unit: "جلسه", sub: "کجا / استاد", statuses: ["برنامه دارم", "در حال یادگیری", "تمام شد"], schedule: true },
     { id: "mind.skills", kind: "track", name: "مهارت‌ها", about: "هر مهارت و سطحش از ۱۰", unit: "سطح", total: 10, sub: "برای چه", statuses: ["شروع نشده", "در حال تمرین", "مسلط شدم"] },
     { id: "mind.study", kind: "metric", name: "زمان مطالعه", about: "دقیقه‌های خواندن و یادگیری", unit: "دقیقه", target: 30, step: 10, mode: "sum" },
   ],
@@ -125,10 +125,24 @@ export function partsModule(ctx) {
   function track(p, d) {
     const prog = p.progress !== false, order = [p.statuses[1], p.statuses[0], ...p.statuses.slice(2)].filter((s, i, a) => s && a.indexOf(s) === i);
     const row = i => `<div class="titem${i.status === p.statuses[p.statuses.length - 1] ? " fin" : ""}" data-p="tedit" data-part="${p.id}" data-id="${i.id}"><div class="th"><b>${esc(i.t)}</b>${prog ? `<span class="num">${p.money ? money(i.have) : fa(i.have)} از ${p.money ? money(i.total) : fa(i.total)} ${p.unit}</span>` : ""}</div>
-      ${i.sub ? `<small>${esc(i.sub)}</small>` : ""}${prog ? `<div class="bar"><i style="width:${Math.min(100, i.total ? i.have / i.total * 100 : 0)}%"></i></div>` : ""}</div>`;
+      ${i.sub ? `<small>${esc(i.sub)}</small>` : ""}${p.schedule && i.start ? `<small class="sched">${esc(schedLine(i))}</small>` : ""}${prog ? `<div class="bar"><i style="width:${Math.min(100, i.total ? i.have / i.total * 100 : 0)}%"></i></div>` : ""}</div>`;
     return `${order.map(s => { const L = d.items.filter(i => i.status === s); return L.length ? `<h2>${s} <small>${fa(L.length)}</small></h2><div class="tlist">${L.map(row).join("")}</div>` : ""; }).join("") || `<div class="empty">هنوز چیزی اضافه نشده.</div>`}
       <button class="add" data-p="tnew" data-part="${p.id}">+ ${p.name.split(" ")[0]} تازه</button>`;
   }
+  // a course's schedule (owner 2026-12-05: «برای بخش دوره‌ها زمان شروع دوره ثبت کن که بره تو همون کلندر داخل برنامه و روزهایی
+  // که باید کلاس برم رو هم جا بذار»): start (and optional end) date, the class weekdays, the class time and length.
+  // planner.agenda() puts every class day (and the start day) on the calendar, with its reminder.
+  const WDS = [[6, "شنبه"], [0, "یکشنبه"], [1, "دوشنبه"], [2, "سه‌شنبه"], [3, "چهارشنبه"], [4, "پنجشنبه"], [5, "جمعه"]];
+  const schedForm = i => `<label>شروع دوره</label>${jPicker("start", i && i.start ? i.start : today())}
+      <label class="ckl"><input type="checkbox" name="hasend"${i && i.end ? " checked" : ""}> تاریخ پایان دارد</label><div class="endp">${jPicker("end", i && i.end ? i.end : addDays(today(), 60))}</div>
+      <label>روزهای کلاس</label><div class="wdays">${WDS.map(([d, n]) => `<label class="wd"><input type="checkbox" name="wd${d}"${i && (i.days || []).includes(d) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div>
+      <div class="two"><div><label>ساعت کلاس</label><input name="ctime" type="time" value="${i && i.time ? i.time : ""}"></div><div><label>چند دقیقه</label><input name="cdur" inputmode="numeric" value="${i && i.dur ? i.dur : 90}"></div></div>`;
+  function schedRead(f, x) {
+    x.start = readJ(f, "start"); x.end = f.get("hasend") ? readJ(f, "end") : ""; if (x.end && x.end < x.start) x.end = "";
+    x.days = WDS.map(w => w[0]).filter(d => f.get("wd" + d)); x.time = f.get("ctime") || ""; x.dur = Math.max(15, Math.min(480, num(f.get("cdur")) || 90));
+    if (x.start && x.start <= today() && x.status === "برنامه دارم") x.status = "در حال یادگیری";
+  }
+  const schedLine = i => !i.start ? "" : [(i.start > today() ? "شروع " : "از ") + faDay(i.start) + (i.end ? " تا " + faDay(i.end) : ""), (i.days || []).length ? WDS.filter(w => i.days.includes(w[0])).map(w => w[1]).join("، ") : "", i.time ? "ساعت " + fa(+i.time.slice(0, 2)) + ":" + i.time.slice(3).replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]) : ""].filter(Boolean).join(" · ");
   function trackSheet(p, i) {
     const prog = p.progress !== false;
     ctx.sheet(`<h3>${i ? esc(i.t) : p.name.split(" ")[0] + " تازه"}</h3>
@@ -136,9 +150,11 @@ export function partsModule(ctx) {
       <label>${p.sub}</label><input name="sub" value="${esc(i ? i.sub : "")}">
       ${prog ? `<div class="two"><div><label>${p.money ? "جمع شده (تومان)" : "انجام شده (" + p.unit + ")"}</label><input name="have" inputmode="decimal" value="${i ? i.have : 0}"></div><div><label>${p.money ? "هدف (تومان)" : "کل (" + p.unit + ")"}</label><input name="total" inputmode="decimal" value="${i ? i.total : p.total || ""}"></div></div>` : ""}
       <label>وضعیت</label><select name="status">${opts(p.statuses, i ? i.status : p.statuses[prog ? 1 : 0] || p.statuses[0])}</select>
+      ${p.schedule ? schedForm(i) : ""}
       ${i ? `<button type="button" class="add danger" data-p="tdel" data-part="${p.id}" data-id="${i.id}">پاک کردن</button>` : ""}`, f => {
       const x = i || { id: uid(), day: today() }, had = i ? i.have : 0;
       Object.assign(x, { t: f.get("t").trim(), sub: f.get("sub").trim(), status: f.get("status") });
+      if (p.schedule) schedRead(f, x);
       if (prog) { x.have = num(f.get("have")); x.total = num(f.get("total")); if (x.total && x.have >= x.total) x.status = p.statuses[p.statuses.length - 1]; }
       if (!i) D(p).items.push(x);
       if (prog && x.have > had) { ctx.gain(5, dimOf(p)); (x.hist || (x.hist = [])).push({ day: today(), d: x.have - had }); }

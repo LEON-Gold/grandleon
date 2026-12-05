@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=37";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=38";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -32,6 +32,12 @@ export function plannerModule(ctx) {
     for (const q of s.quests) if (!q.date || q.date === d) L.push({ id: q.id, t: q.t, k: q.s, time: q.time || planned(d, q.id), own: !!q.time, ok: d === t && s.done.includes(q.id), src: "q" });
     if (d === t) for (const q of y.q) if (!q.pen) L.push({ id: "s:" + q.id, t: q.t, k: q.k, time: q.time || planned(d, "s:" + q.id), own: !!q.time, ok: !!q.done, sys: true, src: "s" });
     for (const r of ctx.routine.stepsOn(d)) L.push({ ...r, own: !!r.time, src: "r" });
+    // courses: every class day between start and end, and the start day itself (parts.js schedule)
+    const C = ((s.parts || {})["mind.courses"] || {}).items || [];
+    for (const c of C) if (c.start && c.status !== "تمام شد" && d >= c.start && (!c.end || d <= c.end)) {
+      const wd = new Date(d + "T12:00").getDay(), cls = (c.days || []).includes(wd);
+      if (cls || d === c.start) L.push({ id: "c:" + c.id, t: (cls ? "کلاس «" : "شروع دوره‌ی «") + c.t + "»", k: "mind", time: c.time || "", own: !!c.time, dur: c.dur || 90, ok: false, src: "c" });
+    }
     return L;
   }
 
