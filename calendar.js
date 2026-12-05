@@ -4,8 +4,8 @@
 // (from the routine's «خواب» / «بیدار» times, else the sleep targets), and the untimed ones under it. Tapping any block
 // opens its time and length: «همیشه» writes it to where it comes from (the routine step on every day, the task, the class,
 // the sleep target) and the length to S.cal.dur; «فقط همین روز» keeps both for that date only (S.dayPlan / S.cal.day).
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=47";
-import { toM, toT, durOf } from "./planner.js?v=47";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=48";
+import { toM, toT, durOf } from "./planner.js?v=48";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -85,7 +85,7 @@ export function calendarModule(ctx) {
       const all = every && f.get("scope") !== "day";
       if (sleep) {
         const bed = f.get("bed") || n0.bed, wake = f.get("wake") || n0.wake;
-        if (all) { S().body.sleep.bed = bed; S().body.sleep.wake = wake; setStep(n0.bedId, bed, true); setStep(n0.wakeId, wake, true); const o = DP()[d]; if (o) { delete o.sleep; delete o.wake; } }
+        if (all) { S().body.sleep.bed = bed; S().body.sleep.wake = wake; S().body.sleep.mine = true; setStep(n0.bedId, bed, true); setStep(n0.wakeId, wake, true); const o = DP()[d]; if (o) { delete o.sleep; delete o.wake; } }
         else { const o = DP()[d] = DP()[d] || {}; o.sleep = bed; o.wake = wake; }
         ctx.toast("خواب ثبت شد"); return;
       }
@@ -93,7 +93,7 @@ export function calendarModule(ctx) {
       const c = C();
       if (all) {
         c.dur[id] = dur; if (c.day[d]) delete c.day[d][id];
-        if (x.src === "r") { setStep(x.rid, tm, true); if (isWake(x.t) && tm) S().body.sleep.wake = tm; }
+        if (x.src === "r") { setStep(x.rid, tm, true); if (isWake(x.t) && tm) { S().body.sleep.wake = tm; S().body.sleep.mine = true; } if (isSleep(x.t) && tm) { S().body.sleep.bed = tm; S().body.sleep.mine = true; } }
         else if (x.src === "q") { const q = S().quests.find(z => z.id === id); if (q) q.time = tm; }
         else if (x.src === "c") { const it = (((S().parts || {})["mind.courses"] || {}).items || []).find(z => "c:" + z.id === id); if (it) { it.time = tm; it.dur = dur; } }
         if (DP()[d]) delete DP()[d][id];

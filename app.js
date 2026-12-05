@@ -4,23 +4,23 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=47";
-import { partsModule, PARTS } from "./parts.js?v=47";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=47";
-import { systemModule, TARGET } from "./system.js?v=47";
-import { coachModule } from "./coach.js?v=47";
-import { syncModule } from "./sync.js?v=47";
-import { assessModule } from "./assess.js?v=47";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=47";
-import { pushModule } from "./push.js?v=47";
-import { overviewModule } from "./overview.js?v=47";
-import { routineModule } from "./routine.js?v=47";
-import { inbodyModule } from "./inbody.js?v=47";
-import { calendarModule } from "./calendar.js?v=47";
-import { autoGoals, checkLine } from "./autogoal.js?v=47";
-import { plannerModule } from "./planner.js?v=47";
-import { lockModule } from "./lock.js?v=47";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=47";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=48";
+import { partsModule, PARTS } from "./parts.js?v=48";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=48";
+import { systemModule, TARGET } from "./system.js?v=48";
+import { coachModule } from "./coach.js?v=48";
+import { syncModule } from "./sync.js?v=48";
+import { assessModule } from "./assess.js?v=48";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=48";
+import { pushModule } from "./push.js?v=48";
+import { overviewModule } from "./overview.js?v=48";
+import { routineModule } from "./routine.js?v=48";
+import { inbodyModule } from "./inbody.js?v=48";
+import { calendarModule } from "./calendar.js?v=48";
+import { autoGoals, checkLine } from "./autogoal.js?v=48";
+import { plannerModule } from "./planner.js?v=48";
+import { lockModule } from "./lock.js?v=48";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=48";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -75,6 +75,8 @@ function load() {
   if (!s) return fresh();
   // older copies had four stats only: the new dimensions start empty
   if (!s.body) s.body = bodyBlank();
+  // owner 2026-12-05: «دوست دارم ساعت ۱۱ بخوابم و ۶ پاشم» — the owner's own sleep times win over «روتین من»'s (once)
+  { const z = s.body.sleep = s.body.sleep || { nights: {} }; if (!z.m1) { z.m1 = 1; z.bed = "23:00"; z.wake = "06:00"; z.mine = true; } }
   for (const f of ["stats", "scores", "notes"]) { s[f] = s[f] || {}; for (const k of DK) if (s[f][k] === undefined) s[f][k] = f === "stats" ? 0 : []; }
   return s;
 }

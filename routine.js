@@ -4,8 +4,8 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=47";
-import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=47";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=48";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=48";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -69,7 +69,7 @@ export function spreadGym(S, data, x) {
   // خواب: the commonest wake / bed time of the week
   const most = re => { const c = {}; for (const st of steps) if (st.h && re.test(st.t)) c[st.h] = (c[st.h] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
   const wake = most(/بیدار/), bed = most(/^(?!.*بیدار).*خواب/);
-  if (wake) B.sleep.wake = wake; if (bed) B.sleep.bed = bed; if (wake || bed) out.push("خواب " + faT(B.sleep.bed) + " تا " + faT(B.sleep.wake));
+  if (!B.sleep.mine) { if (wake) B.sleep.wake = wake; if (bed) B.sleep.bed = bed; } if (wake || bed) out.push("خواب " + faT(B.sleep.bed) + " تا " + faT(B.sleep.wake));
   // بدن: the profile and every measurement
   const P = data.profile || {}, n = v => { const z = parseFloat(String(v ?? "").replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))); return isNaN(z) ? null : z; };
   const prof = { height: n(P.height), age: n(P.age), sex: P.sex || "", goalWeight: n(P.goalWeight) };
@@ -94,10 +94,15 @@ export function routineModule(ctx) {
   // a date: «روتین من»'s rules for a plan from there (with this app's own changes on top), else the weekday's template
   function dayOf(d) {
     const r = R(); if (!r) return null;
-    if (!r.gym) return r.days ? r.days[wdOf(d)] : null;
+    if (!r.gym) return mySleep(r.days ? r.days[wdOf(d)] : null);
     const D = gymDay(r.gym, d, r.log[d]), O = r.over || {};
     D.steps = D.steps.filter(s => !(O[s.id] && O[s.id].hidden)).map(s => O[s.id] ? { ...s, ...O[s.id] } : s).concat(((r.extra || {})[wdOf(d)] || []).map(s => ({ ...s })));
-    return D;
+    return mySleep(D);
+  }
+  // the owner's own sleep times (S.body.sleep.mine, set in «تقویم» or the defaults) replace the routine's «خواب» / «بیدار»
+  function mySleep(D) {
+    const sl = ctx.S.body.sleep || {}; if (!D || !sl.mine) return D;
+    return { ...D, steps: D.steps.map(s => !s.h ? s : /بیدار/.test(s.t) && sl.wake ? { ...s, h: sl.wake } : /^(?!.*بیدار).*خواب/.test(s.t) && sl.bed ? { ...s, h: sl.bed } : s) };
   }
   const rec = d => (R().log[d] = R().log[d] || { done: {}, ex: {}, menu: {}, water: 0 });
   const isDone = (s, r) => !r ? false : s.kind === "water" ? r.water >= s.water : s.kind === "workout" && s.ex && s.ex.length ? s.ex.every(e => r.ex[e.id]) : !!r.done[s.id];
