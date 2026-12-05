@@ -707,8 +707,19 @@ h3 small { font-family: Vazirmatn, sans-serif; font-weight: 400; font-size: calc
 .planbtn { width: 100%; margin-top: 12px; }
 .brandbar b, .side-brand b { letter-spacing: 0; direction: rtl; text-align: right; font-size: calc(var(--k) * 1.15); font-weight: 800; }
 .brandbar small, .side-brand small { color: var(--mute); }
-/* iOS 26 short viewport (fx.js fitViewport): the undrawn strip under the page takes the bar's colour */
-html { background-color: #18181A; } body { background: var(--bg); }
-html.vgap .tabs { padding-bottom: 6px; border-radius: 24px 24px 0 0; }
-html.vgap .sheet .in { padding-bottom: 20px; }
-html.vgap .tabs { background: #18181A !important; border-bottom: 0 !important; box-shadow: none; }
+/* ===== layout like «دفتر لئون» (owner 2026-12-05: «چرا دفتر این باگ رو نداره»): the page itself scrolls (no full-screen
+   fixed container, which is what triggers iOS 26/27's undrawn strip at the bottom of home-screen apps) and the bar floats
+   as a black pill 12px above the home indicator, like the ledger's #gbar. */
+html, body { height: auto !important; overflow: visible !important; overscroll-behavior: auto; }
+html { overflow-x: clip !important; background: var(--bg); }
+#scr { position: static !important; inset: auto !important; height: auto !important; overflow: visible !important;
+  padding: env(safe-area-inset-top) 0 calc(104px + env(safe-area-inset-bottom)) !important; }
+.sheet { inset: 0 !important; height: auto !important; }
+@media (max-width: 1023px) {
+  .tabs { position: fixed !important; top: auto !important; bottom: calc(12px + env(safe-area-inset-bottom)) !important; left: 12px !important; right: 12px !important;
+    transform: none !important; max-width: 480px; margin: 0 auto !important; min-height: 64px; padding: 6px !important; gap: 2px;
+    border-radius: 999px !important; border: 1px solid #2A2A2D !important; background: #000 !important; box-shadow: 0 16px 36px -14px rgba(0,0,0,.6) !important; }
+  .tabs button { border-radius: 999px; padding: 6px 0 !important; }
+  .tabs button.on { background: #2A2A2D; } .tabs button.on::after { display: none; }
+}
+@media (min-width: 1024px) { .tabs { top: 12px !important; bottom: 12px !important; height: auto !important; transform: none !important; } #scr { padding-right: 124px !important; } }

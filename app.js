@@ -4,19 +4,19 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=31";
-import { partsModule } from "./parts.js?v=31";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=31";
-import { systemModule, TARGET } from "./system.js?v=31";
-import { coachModule } from "./coach.js?v=31";
-import { syncModule } from "./sync.js?v=31";
-import { assessModule } from "./assess.js?v=31";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=31";
-import { pushModule } from "./push.js?v=31";
-import { overviewModule } from "./overview.js?v=31";
-import { routineModule } from "./routine.js?v=31";
-import { plannerModule } from "./planner.js?v=31";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=31";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=32";
+import { partsModule } from "./parts.js?v=32";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=32";
+import { systemModule, TARGET } from "./system.js?v=32";
+import { coachModule } from "./coach.js?v=32";
+import { syncModule } from "./sync.js?v=32";
+import { assessModule } from "./assess.js?v=32";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=32";
+import { pushModule } from "./push.js?v=32";
+import { overviewModule } from "./overview.js?v=32";
+import { routineModule } from "./routine.js?v=32";
+import { plannerModule } from "./planner.js?v=32";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=32";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -114,8 +114,8 @@ function gain(xp, k) {
 
 let tab = "home", dim = null, sub = null, lastTab = "", lastTabName = "home";
 const ORDER = ["home", "today", "goals", "dims", "me"];
-// the page scrolls inside #scr (the window never moves, so the bottom bar stays put on the iPhone)
-const top = () => { const s = document.getElementById("scr"); if (s) s.scrollTop = 0; };
+// the page itself scrolls, like the ledger (a full-screen fixed scroller triggers iOS 26's undrawn bottom strip)
+const top = () => scrollTo(0, 0);
 const $ = q => document.querySelector(q);
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2200); }
 
@@ -435,4 +435,4 @@ function hashSeed() {
   try { const v = decodeURIComponent(escape(atob(location.hash.slice(6).replace(/-/g, "+").replace(/_/g, "/")))); history.replaceState(null, "", location.pathname); return JSON.parse(v); } catch { return null; }
 }
 seed().then(() => sync.start());
-pullToRefresh($("#scr"), $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });
+pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });

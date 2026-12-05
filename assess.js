@@ -8,7 +8,7 @@
 //   معنا   Satisfaction With Life Scale (Diener et al., 1985)
 // the rest are plain, objective questions (hours, months of savings, …). The screeners are not a diagnosis.
 // Data: S.assess = { draft: {answers}, cur: {day, answers, res}, hist: [{day, scores}] }.
-import { today } from "./jdate.js?v=31";
+import { today } from "./jdate.js?v=32";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -259,7 +259,7 @@ export function assessModule(ctx) {
     if (a === "prev") step = Math.max(0, step - 1);
     if (a === "next") { if (step === SECTIONS.length - 1) finish(); step++; }
     if (a === "redo") { st().draft = { ...(st().cur ? st().cur.answers : {}) }; step = 0; }
-    ctx.render(); document.getElementById("scr").scrollTop = 0; return true;
+    ctx.render(); scrollTo(0, 0); return true;
   }
   function input(e) { const t = e.target; if (t.dataset.an === undefined) return false; const v = String(t.value).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٫,]/g, "."); A()[t.dataset.an] = v === "" ? "" : +v; ctx.save(); return true; }
   const start = s => { step = s ?? 0; if (step === 0 && st().cur && !Object.keys(A()).length) st().draft = { ...st().cur.answers }; };
