@@ -943,3 +943,20 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .b-next .nx b { color: var(--c, #D4AF6A); min-width: 46px; font-weight: 600; }
 .b-next .nx span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .intake { margin-bottom: 14px; }
+
+/* v52: estimates + «چشم‌انداز مربی» */
+.kc { font-size: .78rem; color: var(--accent2); margin-top: 4px; } .kc small { color: var(--mute); }
+.kcsum { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 10px; margin: 10px 0; text-align: center; }
+.kcsum b { display: block; font-size: 1.15rem; color: var(--accent2); } .kcsum small { font-size: .68rem; color: var(--mute); line-height: 1.4; display: block; }
+.kcsum p { grid-column: 1 / -1; margin: 4px 0 0; font-size: .72rem; color: var(--mute); }
+.vis h3 { font-size: .95rem; margin: 18px 0 8px; } .vis h3 small { color: var(--mute); font-weight: 400; font-size: .75rem; }
+.vg { padding: 10px 0; border-bottom: 1px solid var(--line); } .vg:last-of-type { border-bottom: 0; }
+.vh { display: flex; justify-content: space-between; gap: 10px; } .vh span { color: var(--accent2); }
+.vg > small { display: block; font-size: .8rem; color: var(--mute); margin-top: 3px; line-height: 1.6; } .vg > small.good { color: var(--good); } .vg > small.bad { color: var(--bad); }
+.vs { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem; color: var(--mute); margin-top: 4px; } .vs span { min-width: 0; overflow-wrap: anywhere; } .vs small { flex: none; }
+.va { display: flex; gap: 12px; padding: 8px 0; align-items: baseline; } .va b { min-width: 58px; color: var(--accent2); font-weight: 600; font-size: .85rem; }
+.va span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .va small { display: block; color: var(--mute); font-size: .74rem; line-height: 1.6; } .va.late b { color: var(--bad); }
+.vw { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; } .vw div { background: var(--card2); border-radius: var(--r-md); padding: 10px 12px; }
+.vw b { font-size: 1.2rem; color: var(--text); display: block; } .vw small { color: var(--mute); font-size: .74rem; }
+.vo { margin-top: 14px; padding: 12px; border-inline-start: 2px solid var(--accent); background: var(--gold-a); border-radius: var(--r-sm); } .vo small { color: var(--mute); font-size: .74rem; } .vo p { margin: 4px 0 0; white-space: pre-line; line-height: 1.8; }
+.vis .btn.wide { margin-top: 14px; }

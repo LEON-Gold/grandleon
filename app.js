@@ -4,23 +4,24 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=51";
-import { partsModule, PARTS } from "./parts.js?v=51";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=51";
-import { systemModule, TARGET } from "./system.js?v=51";
-import { coachModule } from "./coach.js?v=51";
-import { syncModule } from "./sync.js?v=51";
-import { assessModule } from "./assess.js?v=51";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=51";
-import { pushModule } from "./push.js?v=51";
-import { overviewModule } from "./overview.js?v=51";
-import { routineModule } from "./routine.js?v=51";
-import { inbodyModule } from "./inbody.js?v=51";
-import { calendarModule } from "./calendar.js?v=51";
-import { autoGoals, checkLine } from "./autogoal.js?v=51";
-import { plannerModule } from "./planner.js?v=51";
-import { lockModule } from "./lock.js?v=51";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=51";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=52";
+import { partsModule, PARTS } from "./parts.js?v=52";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=52";
+import { systemModule, TARGET } from "./system.js?v=52";
+import { coachModule } from "./coach.js?v=52";
+import { visionModule } from "./vision.js?v=52";
+import { syncModule } from "./sync.js?v=52";
+import { assessModule } from "./assess.js?v=52";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=52";
+import { pushModule } from "./push.js?v=52";
+import { overviewModule } from "./overview.js?v=52";
+import { routineModule } from "./routine.js?v=52";
+import { inbodyModule } from "./inbody.js?v=52";
+import { calendarModule } from "./calendar.js?v=52";
+import { autoGoals, checkLine } from "./autogoal.js?v=52";
+import { plannerModule } from "./planner.js?v=52";
+import { lockModule } from "./lock.js?v=52";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=52";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -300,7 +301,7 @@ const sys = systemModule({
 });
 // the coach in the owner's Claude app (coach.js)
 const coach = coachModule({
-  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, get vision() { return vision; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
@@ -328,8 +329,10 @@ const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
 });
+// «چشم‌انداز مربی» (vision.js): goals at the current pace, the monthly InBody and the plans' last days ahead
+const vision = visionModule({ get S() { return S; }, get routine() { return routine; }, get sys() { return sys; } });
 const planner = plannerModule({
-  get S() { return S; }, get sys() { return sys; }, get push() { return push; }, get coach() { return coach; }, routine,
+  get S() { return S; }, get vision() { return vision; }, get sys() { return sys; }, get push() { return push; }, get coach() { return coach; }, routine,
   save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
 });
@@ -378,7 +381,7 @@ function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + homeTop(ov.page()) : tab === "today" ? `<h1 class="ptitle">کارهای امروز</h1><p class="psub">مأموریت‌های سیستم و کارهای خودت؛ تیک بزن تا امتیاز بگیری.</p>` + sys.panel(DIMS, cv) + quests()
-    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? goals(true) : tab === "cal" ? cal.page() : me();
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? vision.card() + goals(true) : tab === "cal" ? cal.page() : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
@@ -411,6 +414,8 @@ document.addEventListener("click", e => {
   if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;
+  const go = e.target.closest("[data-go]");
+  if (go) { const [k, sb] = go.dataset.go.split(":"); tab = "dims"; dim = k; sub = sb || null; assessOn = false; if (sb === "diet" || sb === "workout") routine.plans(); render(); top(); return; }
   const g = e.target.closest("[data-sub],[data-act=back-dim]");
   if (g) { sub = g.dataset.sub || null; render(); top(); return; }
   const pp = e.target.closest("[data-p]");

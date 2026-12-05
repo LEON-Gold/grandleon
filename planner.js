@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=51";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=52";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -23,7 +23,7 @@ export function durOf(t, k) {
 
 // what a task is about, for spotting the same thing twice (sleep, waking, meals and the coach talks are never merged)
 export function topicOf(x) {
-  if (["m", "e", "c"].includes(x.src) || x.kind === "meal" || /خواب|بیدار/.test(x.t)) return "";
+  if (["m", "e", "c", "v"].includes(x.src) || x.kind === "meal" || /خواب|بیدار/.test(x.t)) return "";
   const t = String(x.t || "");
   if (x.kind === "workout" || /باشگاه|ورزش|تمرین(?! تنفس)/.test(t)) return "workout";
   if (x.kind === "water" || /(^|[\s«])آب([\s»]|$)|لیوان/.test(t)) return "water";
@@ -58,6 +58,8 @@ export function plannerModule(ctx) {
       let bm = toM(ov.sleep || (st.find(x => /^(?!.*بیدار).*خواب/.test(x.t) && x.time) || {}).time || sl.bed || "23:30"); if (bm < 720) bm += 1440;
       L.push({ id: "m:coach", t: "گفت‌وگوی صبح با مربی", k: "meaning", time: planned(d, "m:coach") || toT(toM(wk) + 15), own: true, dur: 10, ok: (s.coachDay || "") === d || (d === t && y.ai === t), src: "m" });
       L.push({ id: "e:plan", t: "برنامه‌ی کاری و بیرون رفتن‌های فردا", k: "work", time: planned(d, "e:plan") || toT(Math.min(1439, bm - 45)), own: true, dur: 10, ok: !!(s.eve || {})[addDays(d, 1)], src: "e" }); }
+    // «پیش رو» (vision.js): the monthly InBody, a plan's last day and «برنامه‌ی تازه بگیر» 5 days before it
+    if (ctx.vision) for (const v of ctx.vision.itemsOn(d)) L.push({ ...v, time: planned(d, v.id) || "" });
     // lengths set on «تقویم» (calendar.js): this date's first, then the item's own
     const cal = s.cal || {}, dd = (cal.day || {})[d] || {}, cd = cal.dur || {};
     for (const x of L) { const m = dd[x.id] || cd[x.id]; if (m) x.dur = m; }

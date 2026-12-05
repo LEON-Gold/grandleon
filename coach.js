@@ -2,8 +2,9 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=51";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=51";
+import { dimScore } from "./score.js?v=52";
+import { forCoach as metricsForCoach } from "./metrics.js?v=52";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=52";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -21,6 +22,8 @@ const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، د�
 - «body.composition» آخرین آزمایش ترکیب بدن من است (InBody: وزن، عضله‌ی اسکلتی، چربی، درصد چربی، BMI، چربی احشایی، متابولیسم پایه، با محدوده‌ی نرمال و هدف‌های همان برگه) و «آزمایش قبلی». هر عددی که بیرون از نرمال است اولویت بدن است: برای کم کردن چربی و نگه داشتن یا بالا بردن عضله، مأموریت‌های بدن را با روتین و برنامه‌ی تمرین و رژیمم هماهنگ کن (پیاده‌روی، تمرین سر وقت، آب، خواب، رعایت وعده‌ها) و روند وزن ۳۰ روز اخیر را در نظر بگیر. اگر آزمایش قدیمی است (بیش از ۴ هفته)، یک آزمایش تازه پیشنهاد کن.
 - توصیه‌ی پزشکی، دارویی یا رژیم سخت نده؛ رژیم و تمرین فقط از برنامه‌ی مربی‌ام.
 - صبح بعد از بیداری: «todayCalendar» تقویم امروز من است (روتین، باشگاه، وعده‌ها، کلاس‌ها و کارها و بیرون رفتن‌هایی که شب قبل وارد کرده‌ام، با ساعت و مدت). کارهایی که own=true دارند قرارهای من‌اند و ثابت‌اند؛ مأموریت‌ها را دور آن‌ها بچین. اگر چیزی عقب افتاده یا جا نمی‌شود، در plan برایش ساعت تازه بده.
+- «last7days» هر روزِ هفته‌ی اخیر به عدد است: چه خوردم (کالری، پروتئین، کربو، چربی، تخمینی از متن وعده‌ها) کنار کالری برنامه، تمرین (حرکت، ست، دقیقه، کالری سوزانده)، آب، خواب، تمرکز و خرج. اگر کمتر یا بیشتر از برنامه می‌خورم یا پروتئینم کم است، بگو و مأموریت بده.
+- «outlook» پیش‌بینی هدف‌ها با سرعت فعلی و چیزهای پیش رو است (آنالیز بدن ماهانه، روز آخر برنامه‌های رژیم و ورزش، و ۵ روز قبلش گرفتن برنامه‌ی تازه، چون آماده شدنش ۵ روز طول می‌کشد). اگر یکی نزدیک است، یادم بینداز.
 - شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
 
 شکل جواب: اول یک پیام کوتاه فارسی برای من (۲ تا ۴ جمله). بعد دقیقاً یک بلوک \`\`\`json به این شکل:
@@ -69,6 +72,9 @@ export function coachModule(ctx) {
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
       todayCalendar: ctx.planner.agenda(t).filter(x => x.src !== "m" && x.src !== "e").sort((a, b) => (a.time || "99").localeCompare(b.time || "99")).map(x => ({ t: x.t, time: x.time || "", minutes: x.dur || "", own: !!x.own && x.src === "q", done: !!x.ok, moved: ((s.reflow || {}).d === t && (s.reflow.ids || []).includes(x.id)) || undefined })),
       tomorrowEntered: s.quests.filter(q => q.date === addDays(t, 1) && q.time).map(q => ({ t: q.t, time: q.time })),
+      // what I eat, train and do each day in numbers (metrics.js), and the outlook (vision.js)
+      last7days: metricsForCoach(s, ctx.routine),
+      outlook: ctx.vision ? ctx.vision.forCoach() : "",
     };
   }
 
@@ -115,6 +121,18 @@ export function coachModule(ctx) {
     if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
     ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
   }
+  // «چشم‌انداز مربی»: the coach reads the pace and says when each goal will be done and what to change
+  async function goVision() {
+    const ask = `الان «چشم‌انداز» من را بگو. از «outlook» (سرعت فعلی هر هدف و پیش‌بینی اپ) و «last7days» (خوراک، تمرین، خواب، آب) و آنالیز بدن:
+- برای هر هدف: با همین سرعت کی کامل می‌شود، سر موعد هست یا نه، و یک کار مشخص که سرعتش را بیشتر کند.
+- چیزهای پیش رو (آنالیز بدن ماهانه، پایان برنامه‌ها، گرفتن برنامه‌ی تازه ۵ روز قبل از پایان) را با تاریخ بگو.
+- عدد یا چیزی از خودت نساز؛ اگر داده کم است بگو چه چیزی را ثبت کنم.
+شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","outlook":"چند خط کوتاه: هر هدف و تاریخ پیش‌بینی‌اش، و کارهای پیش رو"}`;
+    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
+    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+  }
   function applyGoals(L) {
     const s = S(), t = today(); let n = 0;
     for (const o of L) { if (!o || !o.t) continue;
@@ -148,9 +166,10 @@ export function coachModule(ctx) {
     if (o.brief) y.brief = String(o.brief); if (o.focus) y.focus = String(o.focus);
     if (o.review) y.review = { day: t, t: String(o.review) };
     if (o.tomorrow) { y.notes = (y.notes || []).filter(n => n.day !== t); y.notes.push({ day: t, t: String(o.tomorrow) }); y.notes = y.notes.slice(-14); }
+    if (o.outlook) S().outlook = { day: t, text: String(o.outlook) };
     const ng = Array.isArray(o.goals) ? applyGoals(o.goals) : 0;
     let planned = 0; if (Array.isArray(o.plan) && o.plan.length) planned = ctx.planner.applyCoach(o.plan, planFor || undefined);
-    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(ng ? `هدف‌های مربی ثبت شد: ${ng.toLocaleString("fa-IR")} هدف با مدت و قدم‌ها` : planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
+    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(o.outlook && !ng ? "چشم‌انداز مربی ثبت شد" : ng ? `هدف‌های مربی ثبت شد: ${ng.toLocaleString("fa-IR")} هدف با مدت و قدم‌ها` : planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
   }
   function paste() {
     ctx.sheet(`<h3>جواب مربی</h3><p class="hint">جواب Claude را کامل کپی کن و اینجا بگذار.</p><textarea name="r" rows="9" dir="auto" placeholder="اینجا paste کن"></textarea>`, f => {
@@ -158,5 +177,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, goPlan, goGoals, paste, parse, apply };
+  return { go, goPlan, goGoals, goVision, paste, parse, apply };
 }

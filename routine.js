@@ -4,8 +4,10 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=51";
-import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=51";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=52";
+import { estimate } from "./food.js?v=52";
+import { dayMetrics } from "./metrics.js?v=52";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=52";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -113,6 +115,21 @@ export function routineModule(ctx) {
     return D.steps.map(s => ({ id: "r:" + s.id, rid: s.id, t: s.t, time: s.h, k: "body", kind: s.kind, ok: isDone(s, r), dur: s.kind === "workout" ? Math.max(45, Math.min(120, (s.ex || []).length * 6)) : s.kind === "meal" || isMeal(s) ? 30 : 15 }));
   }
 
+  // what the day's meals and training were (for the estimates in metrics.js): a meal = the chosen menu, else its first one
+  // (marked «guess»), else its note; done = ticked
+  function meals(d) {
+    const D = dayOf(d); if (!D) return [];
+    const g = R().log[d] || { done: {}, menu: {} };
+    return D.steps.filter(isMeal).map(s => { const sel = (g.menu || {})[s.id], m = s.menus && s.menus.length ? s.menus[sel != null && s.menus[sel] ? sel : 0] : null;
+      return { meal: s.t, text: m ? m[0] + ": " + m[1] : s.detail || s.t, guess: !!(m && sel == null), ok: isDone(s, g) }; });
+  }
+  function exercises(d) {
+    const D = dayOf(d); if (!D) return [];
+    const g = R().log[d] || { ex: {} };
+    return D.steps.filter(s => s.kind === "workout" && s.ex).flatMap(s => s.ex.map(e => ({ t: e.n + " " + (e.r || ""), ok: !!(g.ex || {})[e.id] })));
+  }
+  const kc = e => e.kcal ? `≈ ${fa(e.kcal)} کالری · پروتئین ${fa(Math.round(e.p))} گرم` : "";
+
   // ---- the card on «بدن» ----
   function card() {
     classic = false; info = false;
@@ -158,6 +175,9 @@ export function routineModule(ctx) {
         ? r.gym.plan.dayKeys.map(([dk, l, sub]) => `<button type="button" data-rkey="${esc(dk)}" aria-pressed="${String(dk) === String(D.key)}">${esc(l)}${sub ? ` <small>${esc(sub)}</small>` : ""}</button>`).join("")
         : `<button type="button" aria-pressed="true">${esc(D.label)}</button>`}</div></div>
       <div class="gbar"><div class="progress" aria-hidden="true"><i style="width:${steps.length ? done / steps.length * 100 : 0}%"></i></div><span class="count">${fa(done)} از ${fa(steps.length)} انجام شد</span><button class="reset" data-rt="reset" type="button">شروع دوباره ${thisDay}</button></div>
+      ${kind ? (() => { const m = dayMetrics(ctx.S, { meals, exercises }, d);
+        return kind === "diet" ? `<div class="kcsum"><div><b class="num">${fa(m.food.kcal)}</b><small>${R().gym && +R().gym.kcal ? `از ${fa(+R().gym.kcal)} کالری هدف` : `از ≈ ${fa(m.food.planKcal)} کالری`}</small></div><div><b class="num">${fa(Math.round(m.food.protein))}</b><small>از ≈ ${fa(Math.round(m.food.planProtein))} گرم پروتئین</small></div><div><b class="num">${fa(Math.round(m.food.carbs))}</b><small>گرم کربو</small></div><div><b class="num">${fa(Math.round(m.food.fat))}</b><small>گرم چربی</small></div><p>خورده‌شده‌ها، تخمینی از متن وعده‌ها${m.food.notCounted.length ? " · حساب نشد: " + esc(m.food.notCounted.join("، ")) : ""}</p></div>`
+          : `<div class="kcsum"><div><b class="num">${fa(m.workout.moves)}</b><small>حرکت</small></div><div><b class="num">${fa(m.workout.sets)}</b><small>ست</small></div><div><b class="num">${fa(m.workout.minutes)}</b><small>دقیقه</small></div><div><b class="num">${fa(m.workout.kcalBurned)}</b><small>کالری سوزانده</small></div><p>تخمینی، از حرکت‌های تیک‌خورده و وزنت</p></div>`; })() : ""}
       ${r.gym && D.train && !g.skip && d >= t && kind !== "diet" ? `<button class="btn ghost" data-rt="skip" type="button">${thisDay} نمی‌رسم بروم باشگاه</button>` : ""}
       <div class="timeline">${steps.map(s => stepHTML(s, g)).join("") || `<div class="step"><span></span><div class="detail">${kind === "workout" ? thisDay + " روز استراحت است." : "این روز قدمی ندارد."}</div></div>`}</div>
       ${supp}
@@ -181,7 +201,8 @@ export function routineModule(ctx) {
       <div class="title">${s.h ? `<span class="hour">${faT(s.h)}</span>` : ""}${esc(s.t)}${s.tag ? `<span class="tag">${esc(s.tag)}</span>` : ""}${s.warn ? `<span class="tag warn">${esc(s.warn)}</span>` : ""}<button class="qe" data-redit="${s.id}" aria-label="ویرایش" type="button">⋯</button></div>${s.detail ? `<div class="detail">${esc(s.detail)}</div>` : ""}`;
     if (s.menus && s.menus.length) { const sel = g.menu[s.id];
       h += `<div class="chips">${s.menus.map((m, i) => `<button type="button" class="chip" data-rmenu="${s.id}" data-i="${i}" aria-pressed="${sel === i}">${esc(m[0])}</button>`).join("")}</div>`
-        + (sel != null && s.menus[sel] ? `<div class="menu-detail">${esc(s.menus[sel][1])}</div>` : `<div class="detail">یک منو را انتخاب کن تا مقدارهایش را ببینی.</div>`); }
+        + (sel != null && s.menus[sel] ? `<div class="menu-detail">${esc(s.menus[sel][1])}</div><div class="kc">${kc(estimate(s.menus[sel][0] + ": " + s.menus[sel][1]))} <small>تخمینی</small></div>` : `<div class="detail">یک منو را انتخاب کن تا مقدارهایش را ببینی.</div>`); }
+    else if (isMeal(s) && s.detail) { const e = estimate(s.detail); if (e.kcal) h += `<div class="kc">${kc(e)} <small>تخمینی</small></div>`; }
     if (s.cheat && R().gym && R().gym.plan.cheatHtml) h += `<div class="cheat">${clean(R().gym.plan.cheatHtml)}</div>`;
     if (s.kind === "workout" && s.ex) {
       const n = s.ex.filter(e => g.ex[e.id]).length, one = e => `<div class="exrow${g.ex[e.id] ? " exdone" : ""}"><button type="button" class="extick" data-rex="${s.id}" data-e="${e.id}" aria-label="انجام شد: ${esc(e.n)}">${g.ex[e.id] ? "✓" : ""}</button><div><span class="name">${esc(e.n)}</span> <span class="reps">${esc(faT(e.r))}</span>${e.d ? ` <span class="drop">دراپ‌ست</span>` : ""}${e.how ? `<div class="how">${esc(e.how)}</div>` : ""}</div></div>`;
@@ -400,5 +421,5 @@ export function routineModule(ctx) {
     }
     return true;
   }
-  return { card, page, has, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
+  return { card, page, has, meals, exercises, plans: () => { classic = true; }, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
 }
