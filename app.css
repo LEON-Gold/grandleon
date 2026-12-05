@@ -500,7 +500,7 @@ label.ckl { display: flex; align-items: center; gap: 8px; color: var(--text); fo
 /* Dynamic Type (owner 2026-12-05): on the iPhone the text follows Settings › Display › Text Size. Every text size above is
    written as var(--k) × (px / 17); --k is 17 px everywhere else, and the iPhone's body size (clamped 14–26 px) there. */
 :root { --k: 17px; }
-@supports (font: -apple-system-body) and (-webkit-touch-callout: none) { html { font: -apple-system-body; } :root { --k: clamp(14px, 1rem, 26px); } }
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) { html { font: -apple-system-body; } :root { --k: clamp(17px, 1rem, 26px); } }
 .brandbar b, .side-brand b { font-size: 15px; } .brandbar small, .side-brand small { font-size: 10px; } .motto { font-size: 11px; } /* the wordmark is a logo: fixed size */
 
 /* ==== look 2 (owner 2026-12-05: «شبیه به همین»: bento cards, an inverted ivory card, pills, big numbers, floating bar) ==== */
@@ -606,12 +606,12 @@ label.ckl { display: flex; align-items: center; gap: 8px; color: var(--text); fo
 
 /* floating bottom bar */
 @media (max-width: 1023px) {
-  .tabs { left: 10px; right: 10px; border-radius: 26px; border: 1px solid var(--hair); background: rgba(29,32,33,.92); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
-    transform: translateY(calc(-100% - max(8px, env(safe-area-inset-bottom)))); padding: 6px 6px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .tabs { left: 0; right: 0; border-radius: 24px 24px 0 0; border: 1px solid var(--hair); border-bottom: 0; background: rgba(29,32,33,.94); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+    transform: translateY(-100%); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.35); }
   .tabs button { position: relative; padding: 7px 0 5px; }
   .tabs button.on { color: var(--ivory); } .tabs button.on svg { color: var(--accent2); }
   .tabs button.on::after { content: ""; position: absolute; top: -1px; width: 18px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent2); }
-  #scr { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  #scr { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 /* tablet / desktop bento */
 @media (min-width: 768px) {
@@ -630,3 +630,6 @@ label.ckl { display: flex; align-items: center; gap: 8px; color: var(--text); fo
   .b-week { grid-column: span 2; grid-row: span 2; } .b-heat { grid-column: span 2; } .b-goals { grid-column: span 2; } .b-life { grid-column: span 2; } .b-wins { grid-column: span 2; }
   .brandbar { display: none; }
 }
+
+/* every phone: never wider than the screen, no text auto-zoom */
+html, body { width: 100%; overflow-x: clip; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

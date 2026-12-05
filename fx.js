@@ -49,7 +49,7 @@ export function fitViewport() {
     const h = Math.round(sa && innerWidth < 1024 ? Math.max(innerHeight, vv, Math.min(port, screen.height)) : Math.max(innerHeight, vv));
     document.documentElement.style.setProperty("--app-h", h + "px");
   };
-  set(); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); addEventListener("orientationchange", () => setTimeout(set, 300));
+  set(); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); addEventListener("orientationchange", () => setTimeout(set, 300)); addEventListener("pageshow", set); document.addEventListener("visibilitychange", () => document.hidden || setTimeout(set, 50));
   document.addEventListener("focusout", () => setTimeout(() => { scrollTo(0, 0); set(); }, 60)); // after the keyboard closes
 }
 function* walk(el) { for (const c of el.childNodes) { if (c.nodeType === 3) yield c; else if (c.nodeType === 1 && !c.classList.contains("cu")) yield* walk(c); } }
