@@ -686,3 +686,35 @@ input, select, textarea { border-color: var(--line) !important; }
 .brandbar small, .side-brand small { color: #cdb37a; letter-spacing: 2.5px; }
 h2 small { font-family: Vazirmatn, sans-serif; font-weight: 400; }
 body::before { opacity: .16; }
+
+/* ---- «روتین روزانه» (routine.js) ---- */
+.rsteps { display: grid; gap: 10px; margin-top: 12px; }
+.rstep { display: flex; gap: 12px; align-items: flex-start; background: linear-gradient(180deg, #0f2419, #0a1a12); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
+.rstep.ok { opacity: .72; } .rstep.ok .rt b { text-decoration: line-through; text-decoration-color: rgba(226,203,148,.5); }
+.rstep .tick, .ex .tick { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 2px solid rgba(201,162,76,.45); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: pointer; font-weight: 800; margin-top: 2px; }
+.rstep .tick[aria-pressed="true"], .ex li.ok .tick { background: var(--leaf); border-color: transparent; }
+.rstep .rb { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.rstep .rt { display: flex; align-items: center; gap: 8px; } .rstep .rt b { flex: 1; min-width: 0; font-weight: 600; }
+.rstep .hour { flex: none; font-size: calc(var(--k) * .78); color: var(--ink); background: var(--ivory); border-radius: 8px; padding: 1px 8px; font-weight: 700; }
+.rstep small { color: var(--mute); font-size: calc(var(--k) * .76); }
+.rstep .qe { width: 36px; height: 36px; border: 0; background: transparent; color: var(--mute); border-radius: 10px; cursor: pointer; flex: none; }
+.rstep .chips { margin-top: 4px; gap: 6px; } .rstep .chip { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--text); }
+.rstep .chip.on { background: rgba(201,162,76,.22); border-color: var(--champagne-500); color: var(--champagne-400); }
+.rstep .menu { margin: 2px 0 0; font-size: calc(var(--k) * .8); color: var(--text); line-height: 1.8; }
+.ex { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.ex li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid rgba(201,162,76,.1); font-size: calc(var(--k) * .82); }
+.ex li span:nth-child(2) { flex: 1; min-width: 0; } .ex li em { font-style: normal; color: var(--champagne-500); font-size: calc(var(--k) * .7); }
+.ex .tick { width: 26px; height: 26px; margin: 0; } .ex li.ok span:nth-child(2) { color: var(--mute); text-decoration: line-through; }
+.ex .reps { direction: ltr; unicode-bidi: isolate; color: var(--champagne-400); flex: none; }
+.water { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.water button { width: 28px; height: 36px; border-radius: 6px 6px 10px 10px; border: 1.5px solid rgba(201,162,76,.45); background: transparent; cursor: pointer; }
+.water button.full { background: linear-gradient(180deg, rgba(226,203,148,.35), rgba(201,162,76,.8)); }
+/* ---- the day planner sheet (planner.js) ---- */
+.plan-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.plan-list li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(11,28,20,.6); }
+.plan-list li.fx { border-style: dashed; opacity: .85; }
+.plan-list li > span { flex: none; min-width: 48px; font-weight: 700; color: var(--champagne-400); }
+.plan-list li b { display: block; font-weight: 600; font-size: calc(var(--k) * .86); } .plan-list li small { color: var(--mute); font-size: calc(var(--k) * .72); }
+.warn { color: #E0A27A; font-size: calc(var(--k) * .8); } .good { color: #9fc5a8; font-size: calc(var(--k) * .8); text-align: center; }
+h3 small { font-family: Vazirmatn, sans-serif; font-weight: 400; font-size: calc(var(--k) * .72); color: var(--mute); margin-inline-start: 6px; }
+.planbtn { width: 100%; margin-top: 12px; }

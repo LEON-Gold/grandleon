@@ -104,8 +104,7 @@ export function overviewModule(ctx) {
   // ---- the week («برنامه‌ی هفته»): Saturday to Friday, one day open with its timed tasks on an hour line ----
   let openDay = null;
   const weekOf = d => { const x = new Date(d + "T12:00"), back = (x.getDay() + 1) % 7; return Array.from({ length: 7 }, (_, i) => addDays(d, i - back)); };
-  const tasksOn = d => { const s = S(), y = ctx.sys.state(), L = s.quests.filter(q => !q.date || q.date === d).map(q => ({ id: q.id, t: q.t, k: q.s, time: q.time || "", ok: d === today() && s.done.includes(q.id) }));
-    if (d === today()) for (const q of y.q) if (!q.pen) L.push({ t: q.t, k: q.k, time: q.time || "", ok: !!q.done, sys: true }); return L; };
+  const tasksOn = d => ctx.agenda(d); // own tasks + today's System quests + the routine's steps, with planned times (planner.js)
   function timeline(d) {
     const L = tasksOn(d), T = L.filter(x => x.time).sort((a, b) => a.time.localeCompare(b.time)), U = L.filter(x => !x.time);
     const hs = T.map(x => +x.time.slice(0, 2)), h0 = Math.min(8, ...hs), h1 = Math.max(21, ...hs.map(h => h + 1)), now = new Date(), nowH = now.getHours() + now.getMinutes() / 60;
@@ -113,7 +112,7 @@ export function overviewModule(ctx) {
     const rows = Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i);
     return `${U.length ? `<div class="untimed">${U.map(x => `<span class="pill${x.ok ? " ok" : ""}" style="--c:${cv(x.k)}">${x.ok ? "✓ " : ""}${esc(x.t)}</span>`).join("")}</div>` : ""}
       <div class="tl" style="--rows:${rows.length}">${rows.map(h => `<div class="hr"><span class="num">${fa(h)}:۰۰</span></div>`).join("")}
-        ${T.map(x => { const [hh, mm] = x.time.split(":").map(Number), top = (hh + mm / 60 - h0); return `<div class="blk${x === next ? " inv" : ""}${x.ok ? " ok" : ""}" style="--top:${top.toFixed(2)};--c:${cv(x.k)}"><b>${esc(x.t)}</b><small class="num">${x.time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])}${x.ok ? " · انجام شد" : x.sys ? " · سیستم" : ""}</small></div>`; }).join("")}
+        ${T.map(x => { const [hh, mm] = x.time.split(":").map(Number), top = (hh + mm / 60 - h0); return `<div class="blk${x === next ? " inv" : ""}${x.ok ? " ok" : ""}" style="--top:${top.toFixed(2)};--c:${cv(x.k)}"><b>${esc(x.t)}</b><small class="num">${x.time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])}${x.ok ? " · انجام شد" : x.sys ? " · سیستم" : x.src === "r" ? " · روتین" : x.own === false && x.src === "q" ? " · چیده‌شده" : ""}</small></div>`; }).join("")}
         ${d === today() && nowH >= h0 && nowH <= h1 + 1 ? `<i class="nowline" style="--top:${(nowH - h0).toFixed(2)}"></i>` : ""}
       </div>${!T.length && !U.length ? `<div class="empty">برای این روز کاری نیست.<button class="add" data-act="newq">+ کار تازه</button></div>` : !T.length ? `<p class="hint">به کارها ساعت بده تا اینجا سر جایشان بنشینند.</p>` : ""}`;
   }
@@ -179,7 +178,8 @@ export function overviewModule(ctx) {
 
       <section class="card b-week"><div class="ch"><h2>برنامه‌ی هفته</h2><button class="linkb" data-tab="today">همه ←</button></div>
         <div class="days">${wk.map(d => { const n = tasksOn(d).length, [, , dd] = ctx.g2j(d); return `<button class="day${d === d0 ? " on" : ""}${d === t ? " today" : ""}" data-ovday="${d}"><small>${"یدسچپجش"[new Date(d + "T12:00").getDay()]}</small><b class="num">${fa(dd)}</b>${n ? `<i></i>` : ""}</button>`; }).join("")}</div>
-        ${timeline(d0)}</section>
+        ${timeline(d0)}
+        <div class="two"><button class="add" data-pl="today">امروز را بچین</button><button class="add" data-pl="tomorrow">فردا را بچین</button></div></section>
 
       <section class="card b-heat"><div class="ch"><h2>نقشه‌ی فعالیت</h2><small class="eyebrow">۷ روز اخیر</small></div>${heat()}</section>
 

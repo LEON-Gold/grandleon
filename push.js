@@ -49,12 +49,12 @@ export function pushModule(ctx) {
     const add = (d, tm, tag, title, body) => { const x = at(d, tm); if (x > now) out.push({ at: x, tag, title, body }); };
     for (let i = 0; i < 14; i++) {
       const d = addDays(t, i);
-      for (const q of s.quests) if (q.time && (!q.date || q.date === d) && !(i === 0 && s.done.includes(q.id)))
-        add(d, q.time, "q:" + q.id + ":" + d, faT(q.time) + " · " + q.t, (ctx.DIMS[q.s] || ["کار"])[0] + (lead ? ` · ${faT(String(pr.lead))} دقیقه‌ی دیگر` : ""));
+      // the day's agenda (planner.js): own tasks with their own or planned time, today's System quests, the routine's steps
+      for (const q of ctx.agenda(d)) if (q.time && !q.ok)
+        add(d, q.time, (q.src || "q") + ":" + q.id + ":" + d, faT(q.time) + " · " + q.t, (q.src === "r" ? "روتین" : q.sys ? "مأموریت سیستم" : (ctx.DIMS[q.k] || ["کار"])[0]) + (lead ? ` · ${faT(String(pr.lead))} دقیقه‌ی دیگر` : ""));
       if (pr.am) add(d, "08:00", "am:" + d, "صبح بخیر · وقت مربی", "برو پیش مربی و مأموریت‌های امروز را بگیر.");
       if (pr.pm) add(d, "21:30", "pm:" + d, "مرور امشب", "روزت را با مربی مرور کن؛ دو دقیقه.");
     }
-    for (const q of (ctx.sys.state().q || [])) if (q.time && !q.done) add(t, q.time, "s:" + q.id, faT(q.time) + " · " + q.t, "مأموریت سیستم");
     return out.sort((a, b) => a.at - b.at);
   }
   let timer = null;

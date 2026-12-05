@@ -14,6 +14,8 @@ import { assessModule } from "./assess.js";
 import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js";
 import { pushModule } from "./push.js";
 import { overviewModule } from "./overview.js";
+import { routineModule } from "./routine.js";
+import { plannerModule } from "./planner.js";
 import { enter, pullToRefresh, fitViewport } from "./fx.js";
 fitViewport();
 
@@ -167,7 +169,7 @@ function dimPage(k) {
     <div class="chips"><span class="chip">بخش‌های دارای داده <b>${fa(sc.cover)} از ${fa(sc.n)}</b></span>${F && F0 && F !== F0 ? `<span class="chip">از شروع <b>${(F - F0 >= 0 ? "+" : "−") + fa(Math.abs(Math.round((F - F0) * 10) / 10))}</b></span>` : ""}</div></section>
   ${breakdown(k, sc)}
 
-  ${k === "body" ? body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
+  ${k === "body" ? routine.card() + body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
 
   <h2>مسیر <small>${pathOf(k).length ? "از " + faDay(pathOf(k)[0][0]) : ""}</small></h2>
   <section class="card">${line(k)}</section>
@@ -286,7 +288,7 @@ const sys = systemModule({
 });
 // the coach in the owner's Claude app (coach.js)
 const coach = coachModule({
-  get S() { return S; }, get sys() { return sys; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
@@ -298,14 +300,24 @@ const assess = assessModule({
 });
 
 // «خانه»: the Overview dashboard (overview.js)
+// «روتین روزانه» (routine.js) and the day planner (planner.js)
+const routine = routineModule({
+  get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+});
+const planner = plannerModule({
+  get S() { return S; }, get sys() { return sys; }, get push() { return push; }, get coach() { return coach; }, routine,
+  save: () => save(), render: () => render(), toast: t => toast(t),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
+});
 const ov = overviewModule({
   get S() { return S; }, get sys() { return sys; }, fa, esc, cv, DIMS, faDate, faDay, g2j, rank: rankOf, toast: t => toast(t),
-  save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), act: k => act(k),
+  save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), act: k => act(k), agenda: d => planner.agenda(d), plan: d => planner.sheetFor(d),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
 // phone reminders through the Leon server (push.js)
-const push = pushModule({ get S() { return S; }, get sys() { return sys; }, save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
+const push = pushModule({ get S() { return S; }, get sys() { return sys; }, agenda: d => planner.agenda(d), save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
 
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
@@ -317,7 +329,7 @@ function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
-    : tab === "dims" ? (dim ? (sub ? (parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
@@ -343,6 +355,8 @@ document.addEventListener("click", e => {
   const qd = e.target.closest("[data-qdel]");
   if (qd) { if (confirm("این کار حذف شود؟")) { S.quests = S.quests.filter(x => x.id !== qd.dataset.qdel); S.done = S.done.filter(x => x !== qd.dataset.qdel); $("#sheet").hidden = true; save(); render(); } return; }
   if (push.click(e.target)) return;
+  if (planner.click(e.target)) return;
+  if (routine.click(e.target)) return;
   if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;

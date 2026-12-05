@@ -55,6 +55,7 @@ export function coachModule(ctx) {
       lastNotes: (y.notes || []).slice(-3),
       focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
+      routineToday: ctx.routine.stepsOn(t).map(x => ({ t: x.t, time: x.time, done: x.ok })),
     };
   }
 
@@ -66,6 +67,19 @@ export function coachModule(ctx) {
     ctx.toast("کپی شد؛ در Claude فقط paste کن");
     setTimeout(open, 400);
   }
+  // «برنامه‌ی فردا» with the coach: the planner's draft goes along; the answer's «plan» sets the times
+  async function goPlan(P) {
+    const d = P ? P.d : addDays(today(), 1), base = data("morning");
+    const ask = `الان می‌خواهم برنامه‌ی ساعت‌دار ${d === today() ? "امروز" : "فردا"} (${faFull(d)}، ${weekday(d)}) را بچینیم. اپ یک پیش‌نویس ساخته (draft). با چیزهایی که از من می‌دانی (بهترین ساعت‌هایم، خواب، باشگاه و وعده‌ها، کارها و هدف‌ها، این‌که دیروز چطور گذشت) بهترش کن تا به همه‌اش برسم: کارهای سخت در ساعت‌های پرانرژی، فاصله‌ی کوتاه بین کارها، چیزی روی ساعت‌های ثابت (fixed) نیفتد، و اگر جا نمی‌شود بگو کدام را به روز دیگر ببرم.
+شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","plan":[{"t":"عنوان دقیقاً مثل draft","time":"HH:MM"}],"move":[""]}`;
+    const draft = P ? { date: d, wake: P.wake, bed: P.bed, items: P.items.map(x => ({ t: x.t, time: String(Math.floor(x.at / 60)).padStart(2, "0") + ":" + String(x.at % 60).padStart(2, "0"), minutes: x.dur, fixed: !!x.fixed, kind: x.src === "r" ? "روتین" : x.src === "g" ? "قدم هدف" : x.sys ? "سیستم" : "کار" })), notPlaced: P.miss.map(x => x.t) } : null;
+    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify({ ...base, draft, routineThatDay: ctx.routine.stepsOn(d).map(x => ({ t: x.t, time: x.time })) });
+    planFor = d;
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
+    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+  }
+  let planFor = null;
   const open = () => { location.href = "https://claude.ai/new"; };
 
   // read Claude's answer: the ```json block (or the first {...} in the text)
@@ -86,7 +100,8 @@ export function coachModule(ctx) {
     if (o.brief) y.brief = String(o.brief); if (o.focus) y.focus = String(o.focus);
     if (o.review) y.review = { day: t, t: String(o.review) };
     if (o.tomorrow) { y.notes = (y.notes || []).filter(n => n.day !== t); y.notes.push({ day: t, t: String(o.tomorrow) }); y.notes = y.notes.slice(-14); }
-    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
+    let planned = 0; if (Array.isArray(o.plan) && o.plan.length) planned = ctx.planner.applyCoach(o.plan, planFor || undefined);
+    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
   }
   function paste() {
     ctx.sheet(`<h3>جواب مربی</h3><p class="hint">جواب Claude را کامل کپی کن و اینجا بگذار.</p><textarea name="r" rows="9" dir="auto" placeholder="اینجا paste کن"></textarea>`, f => {
@@ -94,5 +109,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, paste, parse, apply };
+  return { go, goPlan, paste, parse, apply };
 }
