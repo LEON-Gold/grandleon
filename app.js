@@ -4,23 +4,23 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=50";
-import { partsModule, PARTS } from "./parts.js?v=50";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=50";
-import { systemModule, TARGET } from "./system.js?v=50";
-import { coachModule } from "./coach.js?v=50";
-import { syncModule } from "./sync.js?v=50";
-import { assessModule } from "./assess.js?v=50";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=50";
-import { pushModule } from "./push.js?v=50";
-import { overviewModule } from "./overview.js?v=50";
-import { routineModule } from "./routine.js?v=50";
-import { inbodyModule } from "./inbody.js?v=50";
-import { calendarModule } from "./calendar.js?v=50";
-import { autoGoals, checkLine } from "./autogoal.js?v=50";
-import { plannerModule } from "./planner.js?v=50";
-import { lockModule } from "./lock.js?v=50";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=50";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=51";
+import { partsModule, PARTS } from "./parts.js?v=51";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=51";
+import { systemModule, TARGET } from "./system.js?v=51";
+import { coachModule } from "./coach.js?v=51";
+import { syncModule } from "./sync.js?v=51";
+import { assessModule } from "./assess.js?v=51";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=51";
+import { pushModule } from "./push.js?v=51";
+import { overviewModule } from "./overview.js?v=51";
+import { routineModule } from "./routine.js?v=51";
+import { inbodyModule } from "./inbody.js?v=51";
+import { calendarModule } from "./calendar.js?v=51";
+import { autoGoals, checkLine } from "./autogoal.js?v=51";
+import { plannerModule } from "./planner.js?v=51";
+import { lockModule } from "./lock.js?v=51";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=51";
 fitViewport();
 
 const KEY = "grandleon.v1";

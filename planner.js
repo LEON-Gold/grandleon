@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday } from "./jdate.js?v=50";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=51";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -19,6 +19,19 @@ export function durOf(t, k) {
   const s = en(t), h = s.match(/(\d+(?:\.\d+)?)\s*ساعت/), m = s.match(/(\d+)\s*دقیقه/), p = s.match(/(\d+)\s*صفحه/);
   if (h) return Math.round(+h[1] * 60); if (m) return Math.max(5, +m[1]); if (p) return Math.max(15, Math.round(+p[1] * 1.5));
   return k === "work" || k === "mind" ? 45 : k === "money" ? 15 : 20;
+}
+
+// what a task is about, for spotting the same thing twice (sleep, waking, meals and the coach talks are never merged)
+export function topicOf(x) {
+  if (["m", "e", "c"].includes(x.src) || x.kind === "meal" || /خواب|بیدار/.test(x.t)) return "";
+  const t = String(x.t || "");
+  if (x.kind === "workout" || /باشگاه|ورزش|تمرین(?! تنفس)/.test(t)) return "workout";
+  if (x.kind === "water" || /(^|[\s«])آب([\s»]|$)|لیوان/.test(t)) return "water";
+  if (/خرج|هزینه/.test(t)) return "spend";
+  if (/کتاب|صفحه|مطالعه/.test(t)) return "read";
+  if (/کار عمیق|مهم‌ترین کار|مهمترین کار/.test(t)) return "deep";
+  if (/مدیتیشن|تنفس/.test(t)) return "calm";
+  return "";
 }
 
 export function plannerModule(ctx) {
@@ -48,7 +61,21 @@ export function plannerModule(ctx) {
     // lengths set on «تقویم» (calendar.js): this date's first, then the item's own
     const cal = s.cal || {}, dd = (cal.day || {})[d] || {}, cd = cal.dur || {};
     for (const x of L) { const m = dd[x.id] || cd[x.id]; if (m) x.dur = m; }
-    return L;
+    return dedupe(L);
+  }
+  // one thing, one block (owner 2026-12-05: «تقویم… خیلی چیزهایی که ثبت شده تکراریه»): the routine, the System and the
+  // owner's own list often ask the same thing (gym / «ورزش ۳۰ دقیقه», water, «ثبت خرج‌ها», reading, deep work). Per topic
+  // only one stays: the one with a time, else the routine's, else the System's; it counts as done if any of them is.
+  function dedupe(L) {
+    const rank = x => (x.time ? 0 : 10) + ({ r: 0, s: 1, q: 2 }[x.src] ?? 3), keep = new Map(), out = [];
+    for (const x of L) {
+      const k = topicOf(x); if (!k) { out.push(x); continue; }
+      const o = keep.get(k);
+      if (!o) { keep.set(k, x); out.push(x); continue; }
+      const ok = o.ok || x.ok, same = [...(o.same || [o.id]), x.id];
+      if (rank(x) < rank(o)) { out[out.indexOf(o)] = x; keep.set(k, x); x.ok = ok; x.same = same; } else { o.ok = ok; o.same = same; }
+    }
+    return out;
   }
 
   // «اگه عقب افتاد مربی با صلاحدیدش زمان براش تعیین کنه»: today's steps that were missed (20 minutes past their start, not

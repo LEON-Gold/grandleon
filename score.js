@@ -5,8 +5,8 @@
 //   self  = the latest 1–10 the owner gave the dimension
 // A part with no data yet is left out (not counted as zero); coverage says how many parts have data. Each part's
 // weight is 0–3 (0 = left out), stored in S.weights[partId]. Every render keeps today's finals in S.hist[date].
-import { PARTS } from "./parts.js?v=50";
-import { today, addDays, daysBetween } from "./jdate.js?v=50";
+import { PARTS } from "./parts.js?v=51";
+import { today, addDays, daysBetween } from "./jdate.js?v=51";
 
 const WIN = 30;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));

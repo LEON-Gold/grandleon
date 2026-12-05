@@ -4,8 +4,8 @@
 // (from the routine's «خواب» / «بیدار» times, else the sleep targets), and the untimed ones under it. Tapping any block
 // opens its time and length: «همیشه» writes it to where it comes from (the routine step on every day, the task, the class,
 // the sleep target) and the length to S.cal.dur; «فقط همین روز» keeps both for that date only (S.dayPlan / S.cal.day).
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=50";
-import { toM, toT, durOf } from "./planner.js?v=50";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=51";
+import { toM, toT, durOf } from "./planner.js?v=51";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
@@ -59,7 +59,7 @@ export function calendarModule(ctx) {
       ${U.length ? `<h2>بدون ساعت <small>${fa(U.length)}</small></h2><div class="cu">${U.map(x => `<button type="button" class="cpill${x.ok ? " ok" : ""}" data-cal="${esc(x.id)}" style="--c:${ctx.cv(x.k)}">${x.ok ? "✓ " : ""}${esc(x.t)} <small>${lenTxt(x.dur)}</small></button>`).join("")}</div>` : ""}
       <div class="cgrid" style="height:${24 * PX}px">
         ${Array.from({ length: 24 }, (_, h) => `<div class="ch" style="top:${h * PX}px"><span>${fa(h)}:۰۰</span></div>`).join("")}
-        <div class="cblocks">${bedM > wakeM ? sleepBand(0, wakeM, "خواب") + sleepBand(bedM, 1440, "خواب") : sleepBand(bedM, wakeM, "خواب")}${B.map(blk).join("")}
+        <div class="cblocks">${bedM > wakeM ? sleepBand(0, wakeM, "خواب (از دیشب)") + sleepBand(bedM, 1440, "خواب امشب") : sleepBand(bedM, wakeM, "خواب")}${B.map(blk).join("")}
           ${d === t ? `<i class="cnow" style="top:${(nowM / 60 * PX).toFixed(1)}px"></i>` : ""}</div>
       </div></div>`;
   }
