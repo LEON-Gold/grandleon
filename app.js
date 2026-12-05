@@ -4,20 +4,20 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=36";
-import { partsModule } from "./parts.js?v=36";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=36";
-import { systemModule, TARGET } from "./system.js?v=36";
-import { coachModule } from "./coach.js?v=36";
-import { syncModule } from "./sync.js?v=36";
-import { assessModule } from "./assess.js?v=36";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=36";
-import { pushModule } from "./push.js?v=36";
-import { overviewModule } from "./overview.js?v=36";
-import { routineModule } from "./routine.js?v=36";
-import { plannerModule } from "./planner.js?v=36";
-import { lockModule } from "./lock.js?v=36";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=36";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=37";
+import { partsModule } from "./parts.js?v=37";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=37";
+import { systemModule, TARGET } from "./system.js?v=37";
+import { coachModule } from "./coach.js?v=37";
+import { syncModule } from "./sync.js?v=37";
+import { assessModule } from "./assess.js?v=37";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=37";
+import { pushModule } from "./push.js?v=37";
+import { overviewModule } from "./overview.js?v=37";
+import { routineModule } from "./routine.js?v=37";
+import { plannerModule } from "./planner.js?v=37";
+import { lockModule } from "./lock.js?v=37";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=37";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -253,7 +253,7 @@ function me() {
   return `${hero()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
   <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button><button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
@@ -398,6 +398,7 @@ document.addEventListener("click", e => {
     navigator.clipboard.writeText(code).then(() => toast("کد پشتیبان کپی شد؛ جایی امن نگهش دار"), () => sheet(`<h3>کد پشتیبان</h3><textarea rows="8" readonly>${code}</textarea>`, null, () => {})); }
   if (a === "pinchange") { lock.change(); return; }
   if (a === "lock") { lock.lockNow(); return; }
+  if (a === "faceid") { lock.face() ? lock.disableFace() : lock.enableFace(); return; }
   if (a === "restore") sheet(`<h3>وارد کردن کد پشتیبان</h3><p class="hint">همه‌ی داده‌های این دستگاه با کد عوض می‌شود.</p><textarea name="c" rows="6" dir="ltr"></textarea>`, null, f => {
     try { const v = String(f.get("c") || "").trim().replace(/^GL1:/, ""); const x = JSON.parse(decodeURIComponent(escape(atob(v)))); if (!x || !x.parts && !x.quests) throw 0; S = x; save(); toast("داده‌ها وارد شد"); } catch { toast("کد درست نیست"); return false; } });
   if (a === "reset" && confirm("همه‌چیز پاک شود و از صفر شروع کنی؟")) { const k = S.pushKey, lk = S.lock; S = fresh(); if (k) S.pushKey = k; if (lk) S.lock = lk; save(); render(); }

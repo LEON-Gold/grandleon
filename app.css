@@ -767,3 +767,4 @@ html.locked, html.locked body { overflow: hidden !important; }
 .lk-rose { opacity: .42; } .lk-rose.r2 { opacity: .3; }
 #lock::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 45% at 50% 62%, rgba(10,10,11,.75), transparent 75%); }
 .lk-in { z-index: 1; } .lk-pad button { background: rgba(16,16,18,.78); } .lk-sub { color: #a39d92; }
+.lk-pad .lk-face { border-color: transparent; background: transparent; color: #D4AF6A; }
