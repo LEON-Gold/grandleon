@@ -4,23 +4,23 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=46";
-import { partsModule, PARTS } from "./parts.js?v=46";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=46";
-import { systemModule, TARGET } from "./system.js?v=46";
-import { coachModule } from "./coach.js?v=46";
-import { syncModule } from "./sync.js?v=46";
-import { assessModule } from "./assess.js?v=46";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=46";
-import { pushModule } from "./push.js?v=46";
-import { overviewModule } from "./overview.js?v=46";
-import { routineModule } from "./routine.js?v=46";
-import { inbodyModule } from "./inbody.js?v=46";
-import { calendarModule } from "./calendar.js?v=46";
-import { autoGoals, checkLine } from "./autogoal.js?v=46";
-import { plannerModule } from "./planner.js?v=46";
-import { lockModule } from "./lock.js?v=46";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=46";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=47";
+import { partsModule, PARTS } from "./parts.js?v=47";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=47";
+import { systemModule, TARGET } from "./system.js?v=47";
+import { coachModule } from "./coach.js?v=47";
+import { syncModule } from "./sync.js?v=47";
+import { assessModule } from "./assess.js?v=47";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=47";
+import { pushModule } from "./push.js?v=47";
+import { overviewModule } from "./overview.js?v=47";
+import { routineModule } from "./routine.js?v=47";
+import { inbodyModule } from "./inbody.js?v=47";
+import { calendarModule } from "./calendar.js?v=47";
+import { autoGoals, checkLine } from "./autogoal.js?v=47";
+import { plannerModule } from "./planner.js?v=47";
+import { lockModule } from "./lock.js?v=47";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=47";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -419,7 +419,7 @@ document.addEventListener("click", e => {
   if (t.dataset.q) { const id = t.dataset.q, q = S.quests.find(x => x.id === id), i = S.done.indexOf(id);
     if (i < 0) { S.done.push(id); navigator.vibrate?.(10); gain(q.xp, q.s); if (todayQ().every(x => S.done.includes(x.id))) { S.missed = 0; S.best = Math.max(S.best, S.streak + 1); } } else { S.done.splice(i, 1); gain(-q.xp, q.s); }
     save(); render(); return; }
-  if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; gain(s.ok ? 25 : -25, g.s);
+  if (t.dataset.g && t.dataset.s) { const g = S.goals.find(x => x.id === t.dataset.g), s = g.steps.find(x => x.id === t.dataset.s); s.ok = !s.ok; if (!s.ok && s.check) s.manual = true; if (s.ok) s.manual = false; gain(s.ok ? 25 : -25, g.s);
     if (s.ok && g.steps.every(x => x.ok)) { gain(100, g.s); toast("هدف کامل شد: ۱۰۰+ امتیاز"); } save(); render(); return; }
   const a = t.dataset.act;
   if (a === "back") { dim = null; render(); top(); }

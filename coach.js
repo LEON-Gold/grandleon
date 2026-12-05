@@ -2,8 +2,8 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=46";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=46";
+import { dimScore } from "./score.js?v=47";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=47";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -103,7 +103,7 @@ export function coachModule(ctx) {
 - هر قدمی که با داده‌های روزانه‌ی اپ سنجیدنی است check بگیرد تا اپ خودش وقتی رسید تیکش بزند (از شروع هدف تا days آن قدم سنجیده می‌شود). m یکی از این‌ها:
   weight (آخرین وزن، کیلو) · pbf (درصد چربی آخرین InBody) · fat (کیلو چربی) · smm (کیلو عضله) · visceral · bmi · inbody (تعداد آزمایش بدن) ·
   workouts (تعداد روزهای تمرین) · dietDays (روزهای رژیم کامل) · waterDays (روزهای آب کامل) · sleepDays (شب‌های ۷ ساعت+) · routineDays (روزهای روتین کامل) ·
-  focusMin (دقیقه‌ی تمرکز) · quests (تعداد مأموریت‌های انجام‌شده) · streak (روز زنجیره) ·
+  focusMin (دقیقه‌ی تمرکز) · budget (بودجه‌ی ماه وارد شده؛ v=1) · txDays (روزهای ثبت خرج) · spent (جمع خرج، تومان، با op "<=") · saved (جمع پس‌انداز، تومان) · quests (تعداد مأموریت‌های انجام‌شده) · streak (روز زنجیره) ·
   metric با part از این‌ها: mind.study (دقیقه مطالعه)، work.deep (ساعت کار عمیق)، psyche.calm (دقیقه مدیتیشن)، life.fun (ساعت تفریح)، body.water (لیوان) — جمع روزها ·
   track با part از این‌ها: mind.courses / mind.books / mind.skills / money.save و item = اسم همان مورد در داده‌ها — مقدار have آن.
   op: ">=" یا "<=" ؛ v: عدد. برای metric و track یک name کوتاه و unit هم بده. قدمی که سنجیدنی نیست check نگیرد.
