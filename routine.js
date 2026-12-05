@@ -4,7 +4,7 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, weekday } from "./jdate.js?v=38";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=39";
 
 const GYM = "https://api.leongold.net/api/gym/";
 const uid = () => Math.random().toString(36).slice(2, 10);
