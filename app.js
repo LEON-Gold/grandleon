@@ -4,21 +4,21 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=41";
-import { partsModule, PARTS } from "./parts.js?v=41";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=41";
-import { systemModule, TARGET } from "./system.js?v=41";
-import { coachModule } from "./coach.js?v=41";
-import { syncModule } from "./sync.js?v=41";
-import { assessModule } from "./assess.js?v=41";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=41";
-import { pushModule } from "./push.js?v=41";
-import { overviewModule } from "./overview.js?v=41";
-import { routineModule } from "./routine.js?v=41";
-import { inbodyModule } from "./inbody.js?v=41";
-import { plannerModule } from "./planner.js?v=41";
-import { lockModule } from "./lock.js?v=41";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=41";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=42";
+import { partsModule, PARTS } from "./parts.js?v=42";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=42";
+import { systemModule, TARGET } from "./system.js?v=42";
+import { coachModule } from "./coach.js?v=42";
+import { syncModule } from "./sync.js?v=42";
+import { assessModule } from "./assess.js?v=42";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ } from "./jdate.js?v=42";
+import { pushModule } from "./push.js?v=42";
+import { overviewModule } from "./overview.js?v=42";
+import { routineModule } from "./routine.js?v=42";
+import { inbodyModule } from "./inbody.js?v=42";
+import { plannerModule } from "./planner.js?v=42";
+import { lockModule } from "./lock.js?v=42";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=42";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -338,7 +338,7 @@ function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + intake() + ov.page() : tab === "today" ? hero() + sys.panel(DIMS, cv) + quests() + goals(false)
-    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;

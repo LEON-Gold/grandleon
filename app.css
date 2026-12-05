@@ -801,3 +801,61 @@ label.ckl:has(input:not(:checked)) + .endp { display: none; }
 .ib-seg td small { display: block; color: var(--mute); font-size: calc(var(--k) * .68); }
 .ib-f { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; } .ib-f label small { color: var(--mute); }
 .ib-f input.rg { margin-top: 4px; font-size: calc(var(--k) * .74); min-height: 36px; }
+/* ==== «روتین روزانه» / رژیم / ورزش laid out like «روتین من» (owner 2026-12-05), in the black & gold of this app ==== */
+.gymv { --gv-acc: #D4AF6A; --gv-soft: #2B2519; --gv-on: #141414; --gv-done: #6E6A62; --gv-warn: #E2A36B; --gv-sur: var(--card); --gv-bg: #121214; display: grid; gap: 14px; }
+.gymv header { display: grid; gap: 2px; }
+.gymv h1 { font-size: 1.45rem; font-weight: 800; margin: 0; line-height: 1.5; color: var(--text); }
+.gymv .sub { color: var(--mute); margin: 0; font-size: .9rem; background: none; border: 0; padding: 0; display: block; width: auto; grid-template-columns: none; }
+.gymv .reset { font-size: .85rem; background: none; border: 0; color: var(--mute); text-decoration: underline; cursor: pointer; padding: 6px 0; font-family: inherit; }
+.gymv .iconbtn { width: 32px; height: 52px; border-radius: 10px; border: 1px solid var(--line); background: var(--gv-sur); color: var(--text); cursor: pointer; display: grid; place-items: center; flex: none; padding: 0; }
+.gymv .iconbtn svg { width: 20px; height: 20px; }
+.gymv .wk { display: flex; align-items: center; gap: 6px; }
+.gymv .wkdays { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.gymv .wkdays button { border: 1px solid var(--line); background: var(--gv-sur); color: var(--text); border-radius: 12px; padding: 5px 0 6px; display: flex; flex-direction: column; align-items: center; cursor: pointer; min-width: 0; line-height: 1.35; touch-action: manipulation; font-family: inherit; }
+.gymv .wkdays small { font-size: .72rem; color: var(--mute); }
+.gymv .wkdays b { font-size: 1rem; font-weight: 700; }
+.gymv .wkdays button.today { border-color: var(--gv-acc); } .gymv .wkdays button.today b { color: var(--gv-acc); }
+.gymv .wkdays button[aria-pressed="true"] { background: var(--gv-acc); border-color: var(--gv-acc); }
+.gymv .wkdays button[aria-pressed="true"] small, .gymv .wkdays button[aria-pressed="true"] b { color: var(--gv-on); }
+.gymv .wkdays .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--gv-acc); margin-top: 2px; }
+.gymv .wkdays .dot.none { background: transparent; }
+.gymv .wkdays button[aria-pressed="true"] .dot:not(.none) { background: var(--gv-on); }
+.gymv .gdays { display: flex; flex-wrap: wrap; gap: 8px; }
+.gymv .gdays button { font-weight: 600; border: 1px solid var(--gv-acc); background: var(--gv-acc); color: var(--gv-on); border-radius: 999px; padding: 7px 14px; font-family: inherit; font-size: .9rem; }
+.gymv .gbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gymv .progress { flex: 1; min-width: 160px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.gymv .progress i { display: block; height: 100%; background: var(--gv-acc); transition: width .3s; }
+.gymv .count { font-variant-numeric: tabular-nums; color: var(--mute); font-size: .9rem; }
+.gymv .timeline { display: flex; flex-direction: column; background: var(--gv-sur); border: 1px solid var(--line); border-radius: 12px; }
+.gymv .step { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 14px; border-top: 1px solid var(--line); }
+.gymv .step:first-child { border-top: 0; }
+.gymv .tick { width: 28px; height: 28px; border-radius: 7px; border: 2px solid var(--line); background: none; cursor: pointer; display: grid; place-items: center; color: var(--gv-on); font-size: 15px; padding: 0; margin-top: 2px; touch-action: manipulation; }
+.gymv .step.done .tick { background: var(--gv-acc); border-color: var(--gv-acc); }
+.gymv .step.done .title { color: var(--gv-done); text-decoration: line-through; }
+.gymv .title { font-weight: 700; min-width: 0; color: var(--text); display: block; }
+.gymv .title .qe { float: left; background: none; border: 0; color: var(--mute); font-size: 1.1rem; line-height: 1; padding: 2px 6px; cursor: pointer; text-decoration: none; }
+.gymv .hour { display: inline-block; min-width: 3.6em; font-variant-numeric: tabular-nums; color: var(--gv-acc); font-weight: 800; margin-inline-end: 6px; }
+.gymv .step.done .hour { color: var(--gv-done); }
+.gymv .detail { color: var(--mute); font-size: .9rem; margin-top: 2px; }
+.gymv .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gymv .chip { font-size: .85rem; border: 1px solid var(--line); background: var(--gv-bg); color: var(--text); padding: 5px 12px; border-radius: 999px; cursor: pointer; touch-action: manipulation; font-family: inherit; }
+.gymv .chip[aria-pressed="true"] { border-color: var(--gv-acc); background: var(--gv-soft); color: var(--gv-acc); font-weight: 700; }
+.gymv .menu-detail { font-size: .88rem; margin-top: 6px; color: var(--text); }
+.gymv .water { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gymv .water button { width: 30px; height: 36px; border: 2px solid var(--line); border-radius: 4px 4px 8px 8px; background: none; cursor: pointer; padding: 0; touch-action: manipulation; }
+.gymv .water button.full { background: var(--gv-acc); border-color: var(--gv-acc); }
+.gymv .ex { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gymv .ex li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--gv-bg); display: block; }
+.gymv .exrow { display: flex; gap: 8px; align-items: flex-start; }
+.gymv .extick { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--line); background: var(--gv-sur); cursor: pointer; color: var(--gv-on); font-size: 13px; padding: 0; display: grid; place-items: center; margin-top: 3px; touch-action: manipulation; }
+.gymv .exdone .extick { background: var(--gv-acc); border-color: var(--gv-acc); }
+.gymv .exdone .name { color: var(--gv-done); text-decoration: line-through; }
+.gymv .ex .grp { font-size: .75rem; font-weight: 700; color: var(--gv-acc); display: block; margin-bottom: 4px; }
+.gymv .ex .name { font-weight: 600; color: var(--text); }
+.gymv .ex .reps { font-variant-numeric: tabular-nums; color: var(--mute); font-size: .85rem; }
+.gymv .ex .pair { border-inline-start: 3px solid var(--gv-acc); padding-inline-start: 8px; display: flex; flex-direction: column; gap: 6px; }
+.gymv .drop { color: var(--gv-warn); font-size: .8rem; font-weight: 600; }
+.gymv > .add, .gymv > .two, .gymv > .back { margin: 0; }
+.gymv header { position: static; background: none; border: 0; padding: 0; margin: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.gymv .sub { border: 0; border-radius: 0; box-shadow: none; text-align: start; }
+.gymv .wkdays button { width: 100%; min-height: 52px; justify-content: center; }

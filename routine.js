@@ -4,7 +4,7 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, weekday } from "./jdate.js?v=41";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=42";
 
 const GYM = "https://api.leongold.net/api/gym/";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -110,40 +110,87 @@ export function routineModule(ctx) {
 
   // ---- the card on «بدن» ----
   function card() {
+    classic = false;
     const r = R(), t = today(), L = r ? stepsOn(t) : [];
     const n = L.filter(x => x.ok).length, nxt = L.filter(x => !x.ok && x.time).sort((a, b) => a.time.localeCompare(b.time))[0];
     return `<div class="subs"><button class="sub" data-sub="routine" style="--c:var(--d-body)"><b>روتین روزانه</b><small>${r ? `${esc(r.title)} · امروز ${fa(n)} از ${fa(L.length)}${nxt ? " · بعدی " + faT(nxt.time) + " " + esc(nxt.t) : ""}` : "باشگاه، وعده‌ها، آب و خواب با ساعت"}</small><i>›</i></button></div>`;
   }
 
   // ---- the page ----
-  function page() {
+  // ---- the page: laid out exactly like «روتین من»'s «امروز» (owner 2026-12-05: «می‌خوام دقیقاً مثل روتین من نشونش بده»):
+  // title and date, the week strip with arrows, the day's plan, the progress line, then one timeline of steps with a tick,
+  // the hour, menu chips (pick one to see its amounts), the exercises (supersets grouped) and the water glasses.
+  // kind "diet" / "workout" shows only the meals / the gym session (the «رژیم» and «ورزش» pages of a plan from «روتین من»).
+  const isMeal = s => s.kind === "meal" || /صبحانه|ناهار|نهار|شام|میان[‌ ]?وعده|عصرانه|وعده/.test(s.t);
+  const pick = kind => s => !kind || (kind === "diet" ? isMeal(s) : s.kind === "workout");
+  const has = kind => !!(R() && R().src === "gym" && R().days.some(D => D.steps.some(pick(kind))));
+  const ARR = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  let pageKind = "", classic = false;
+  function page(kind = "") {
     const r = R(), t = today();
     if (!r) return `<button class="back" data-act="back-body">→ بدن</button><h2>روتین روزانه</h2>
       <section class="card"><p>همه‌ی کارهای ثابت روزت با ساعت: بیدار شدن، وعده‌ها و منوی هر کدام، باشگاه با تک‌تک حرکت‌ها، آب و خواب. هر روز تیک می‌خورند، روی خانه سر ساعتشان می‌نشینند و یادآور گوشی برایشان می‌آید.</p>
         <button class="btn wide" data-rt="gym">آوردن از «روتین من»</button><button class="add" data-rt="blank">خودم از صفر می‌سازم</button></section>`;
-    if (!view || view < addDays(t, -30)) view = t;
-    const d = view, D = dayOf(d), g = rec(d), wd = wdOf(d), back = (wd + 1) % 7, wk = Array.from({ length: 7 }, (_, i) => addDays(d, i - back));
-    const steps = D.steps.slice().sort((a, b) => (a.h || "99").localeCompare(b.h || "99")), done = steps.filter(s => isDone(s, g)).length;
-    return `<button class="back" data-act="back-body">→ بدن</button>
-      <h2>${esc(r.title)} <small>${r.src === "gym" ? "از «روتین من»" : "روتین خودم"}</small></h2>
-      <div class="days">${wk.map(x => `<button class="day${x === d ? " on" : ""}${x === t ? " today" : ""}" data-rday="${x}"><small>${"یدسچپجش"[wdOf(x)]}</small><b class="num">${faDay(x).split(" ")[0]}</b></button>`).join("")}</div>
-      <section class="card plan"><div class="ph"><div><b>${esc(D.label)}</b><small>${weekday(d)} ${faDay(d)}${d === t ? " · امروز" : ""}</small></div><span class="pct num">${fa(done)}<small> از ${fa(steps.length)}</small></span></div>
-        <div class="bar"><i style="width:${steps.length ? done / steps.length * 100 : 0}%"></i></div></section>
-      <div class="rsteps">${steps.map(s => stepHTML(s, g)).join("") || `<p class="hint">این روز قدمی ندارد.</p>`}</div>
-      <button class="add" data-rt="add">+ قدم تازه برای ${esc(WDN[wd])}</button>
-      <div class="two"><button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button>${r.src === "gym" ? `<button class="add" data-rt="gym">دوباره آوردن از «روتین من»</button>` : `<button class="add" data-rt="gym">آوردن از «روتین من»</button>`}</div>
-      <button class="add danger" data-rt="drop">پاک کردن روتین</button>`;
+    pageKind = kind;
+    if (!view || view < addDays(t, -60)) view = t;
+    const d = view, D = dayOf(d), g = rec(d), wd = wdOf(d), sat = addDays(d, -((wd + 1) % 7)), wk = Array.from({ length: 7 }, (_, i) => addDays(sat, i));
+    const steps = D.steps.filter(pick(kind)).slice().sort((a, b) => (a.h || "99").localeCompare(b.h || "99")), done = steps.filter(s => isDone(s, g)).length;
+    const isT = d === t, thisDay = isT ? "امروز" : "این روز";
+    const ticked = x => { const q = R().log[x]; return !!q && (Object.values(q.done || {}).some(Boolean) || Object.values(q.ex || {}).some(Boolean) || Object.keys(q.menu || {}).length > 0 || q.water > 0); };
+    const title = kind === "diet" ? "رژیم" : kind === "workout" ? "ورزش" : r.title;
+    const supp = kind === "diet" ? suppHTML(d) : "";
+    return `<div class="gymv"><button class="back" data-act="back-body">→ بدن</button>
+      <header><h1>${esc(title)}</h1>${kind ? `<p class="sub">${esc(r.title)} · از «روتین من»</p>` : r.sub ? `<p class="sub">${esc(r.sub)}</p>` : ""}
+        <p class="sub">${faFull(d)}، ${weekday(d)}${isT ? "، امروز" : ` · <button class="reset" data-rday="${t}" type="button">برگشت به امروز</button>`}</p></header>
+      <div class="wk"><button class="iconbtn" data-rday="${addDays(d, -7)}" type="button" aria-label="هفته قبل">${ARR("m9 6 6 6-6 6")}</button>
+        <div class="wkdays" role="group" aria-label="روزهای هفته">${wk.map(x => `<button type="button" data-rday="${x}" aria-pressed="${x === d}" class="${x === t ? "today" : ""}" aria-label="${weekday(x)} ${faDay(x)}"><small>${"یدسچپجش"[wdOf(x)]}</small><b>${faDay(x).split(" ")[0]}</b><i class="dot${ticked(x) ? "" : " none"}"></i></button>`).join("")}</div>
+        <button class="iconbtn" data-rday="${addDays(d, 7)}" type="button" aria-label="هفته بعد">${ARR("m15 6-6 6 6 6")}</button></div>
+      <div><div class="sub" style="font-size:.8rem;margin-bottom:4px">برنامه ${thisDay}:</div><div class="gdays"><button type="button" aria-pressed="true">${esc(D.label)}</button></div></div>
+      <div class="gbar"><div class="progress" aria-hidden="true"><i style="width:${steps.length ? done / steps.length * 100 : 0}%"></i></div><span class="count">${fa(done)} از ${fa(steps.length)} انجام شد</span><button class="reset" data-rt="reset" type="button">شروع دوباره ${thisDay}</button></div>
+      <div class="timeline">${steps.map(s => stepHTML(s, g)).join("") || `<div class="step"><span></span><div class="detail">${kind === "workout" ? thisDay + " روز استراحت است." : "این روز قدمی ندارد."}</div></div>`}</div>
+      ${supp}
+      <p class="sub">تیک‌های هر روز جدا ذخیره می‌شوند${kind ? " و با «روتین روزانه» یکی‌اند" : ""}. روزهای قبل و بعد را از نوار تاریخ بالا ببین.</p>
+      ${kind ? `<div class="two"><button class="add" data-sub="routine">کل روتین روزانه ›</button><button class="add" data-rt="plans">برنامه‌ها و PDF ›</button></div>` : `<button class="add" data-rt="add">+ قدم تازه برای ${esc(WDN[wd])}</button>
+      <div class="two"><button class="add" data-rt="copy">کپی این روز به روزهای دیگر</button><button class="add" data-rt="gym">${r.src === "gym" ? "دوباره آوردن از «روتین من»" : "آوردن از «روتین من»"}</button></div>
+      <button class="add danger" data-rt="drop">پاک کردن روتین</button>`}</div>`;
+  }
+  // the supplements of the «رژیم» plan from «روتین من», ticked like the rest of the diet
+  function suppHTML(d) {
+    const p = ctx.S.body.diet.plans.find(x => x.src === "gym"), G = p && p.groups.find(x => x.name === "مکمل‌ها"); if (!G) return "";
+    const D = ((ctx.S.body.diet.days[d] || {}).done) || [];
+    return `<h2 style="margin-top:6px">مکمل‌ها</h2><div class="timeline">${G.items.map(i => { const ok = D.includes(i.id);
+      return `<div class="step${ok ? " done" : ""}"><button type="button" class="tick" data-rsupp="${i.id}" aria-pressed="${ok}" aria-label="خوردم: ${esc(i.t)}">${ok ? "✓" : ""}</button><div style="min-width:0"><div class="title">${esc(i.t.split(" · ")[0])}</div><div class="detail">${esc(i.t.split(" · ").slice(1).join(" · "))}</div></div></div>`; }).join("")}</div>`;
   }
   function stepHTML(s, g) {
     const ok = isDone(s, g);
-    let h = `<div class="rstep${ok ? " ok" : ""}"><button class="tick" data-rtick="${s.id}" aria-label="انجام شد: ${esc(s.t)}" aria-pressed="${ok}">${ok ? "✓" : ""}</button><div class="rb">
-      <div class="rt">${s.h ? `<span class="hour num">${faT(s.h)}</span>` : ""}<b>${esc(s.t)}</b><button class="qe" data-redit="${s.id}" aria-label="ویرایش">⋯</button></div>${s.detail ? `<small>${esc(s.detail)}</small>` : ""}`;
-    if (s.kind === "meal" && s.menus && s.menus.length) { const sel = g.menu[s.id];
-      h += `<div class="chips">${s.menus.map((m, i) => `<button class="chip${sel === i ? " on" : ""}" data-rmenu="${s.id}" data-i="${i}">${esc(m[0])}</button>`).join("")}</div>${sel != null && s.menus[sel] ? `<p class="menu">${esc(s.menus[sel][1])}</p>` : ""}`; }
-    if (s.kind === "workout" && s.ex) { const n = s.ex.filter(e => g.ex[e.id]).length;
-      h += `<small>${fa(n)} از ${fa(s.ex.length)} حرکت</small><ul class="ex">${s.ex.map(e => `<li class="${g.ex[e.id] ? "ok" : ""}"><button class="tick sm" data-rex="${s.id}" data-e="${e.id}" aria-label="انجام شد: ${esc(e.n)}">${g.ex[e.id] ? "✓" : ""}</button><span>${e.g ? `<em>${esc(e.g)}</em> ` : ""}${esc(e.n)}</span><span class="reps num">${esc(faT(e.r))}</span></li>`).join("")}</ul>`; }
-    if (s.kind === "water") h += `<div class="water">${Array.from({ length: s.water }, (_, i) => `<button class="${i < g.water ? "full" : ""}" data-rwater="${i + 1}" aria-label="لیوان ${fa(i + 1)}"></button>`).join("")}</div>`;
+    let h = `<div class="step${ok ? " done" : ""}"><button type="button" class="tick" data-rtick="${s.id}" aria-label="انجام شد: ${esc(s.t)}" aria-pressed="${ok}">${ok ? "✓" : ""}</button><div style="min-width:0">
+      <div class="title">${s.h ? `<span class="hour">${faT(s.h)}</span>` : ""}${esc(s.t)}<button class="qe" data-redit="${s.id}" aria-label="ویرایش" type="button">⋯</button></div>${s.detail ? `<div class="detail">${esc(s.detail)}</div>` : ""}`;
+    if (s.menus && s.menus.length) { const sel = g.menu[s.id];
+      h += `<div class="chips">${s.menus.map((m, i) => `<button type="button" class="chip" data-rmenu="${s.id}" data-i="${i}" aria-pressed="${sel === i}">${esc(m[0])}</button>`).join("")}</div>`
+        + (sel != null && s.menus[sel] ? `<div class="menu-detail">${esc(s.menus[sel][1])}</div>` : `<div class="detail">یک منو را انتخاب کن تا مقدارهایش را ببینی.</div>`); }
+    if (s.kind === "workout" && s.ex) {
+      const n = s.ex.filter(e => g.ex[e.id]).length, one = e => `<div class="exrow${g.ex[e.id] ? " exdone" : ""}"><button type="button" class="extick" data-rex="${s.id}" data-e="${e.id}" aria-label="انجام شد: ${esc(e.n)}">${g.ex[e.id] ? "✓" : ""}</button><div><span class="name">${esc(e.n)}</span> <span class="reps">${esc(faT(e.r))}</span>${e.d ? ` <span class="drop">دراپ‌ست</span>` : ""}</div></div>`;
+      const L = []; for (const e of s.ex) { const last = L[L.length - 1]; if (e.g && last && last.g === e.g) last.items.push(e); else L.push(e.g ? { g: e.g, items: [e] } : e); }
+      h += `<div class="detail">${fa(n)} از ${fa(s.ex.length)} حرکت انجام شد</div><ul class="ex">${L.map(e => e.items ? `<li><span class="grp">${esc(e.g)}</span><div class="pair">${e.items.map(one).join("")}</div></li>` : `<li>${one(e)}</li>`).join("")}</ul>`;
+    }
+    if (s.kind === "water") h += `<div class="water">${Array.from({ length: s.water }, (_, i) => `<button type="button" class="${i < g.water ? "full" : ""}" data-rwater="${i + 1}" aria-label="لیوان ${fa(i + 1)}"></button>`).join("")}</div>`;
     return h + `</div></div>`;
+  }
+
+  // the routine's ticks also fill «رژیم», «ورزش» and «آب» of the same day (plans from «روتین من»)
+  function mirror(d) {
+    const S = ctx.S, B = S.body, D = dayOf(d), g = R().log[d]; if (!D || !g) return;
+    const dp = B.diet.plans.find(x => x.src === "gym");
+    if (dp) { const r = B.diet.days[d] || { done: [] }, supp = (dp.groups.find(x => x.name === "مکمل‌ها") || { items: [] }).items.map(i => i.id);
+      const meals = D.steps.filter(isMeal).filter(s => isDone(s, g)).map(s => s.t);
+      r.done = [...r.done.filter(id => supp.includes(id)), ...dp.groups.filter(x => meals.some(m => x.name === m || x.name.startsWith(m + " · "))).flatMap(x => x.items.map(i => i.id))];
+      if (r.done.length) B.diet.days[d] = r; else delete B.diet.days[d]; }
+    const wp = B.workout.plans.find(x => x.src === "gym"), ws = D.steps.find(s => s.kind === "workout" && s.ex);
+    if (wp && ws) { const gi = wp.groups.findIndex(x => x.name === ws.t);
+      if (gi >= 0) { const txt = e => [e.g ? e.g + ": " : "", e.n, e.r ? " " + e.r : "", e.d ? " · " + e.d : ""].join(""), on = ws.ex.filter(e => g.ex[e.id]).map(txt);
+        const done = wp.groups[gi].items.filter(i => on.includes(i.t)).map(i => i.id);
+        if (done.length) B.workout.days[d] = { plan: wp.id, day: gi, done }; else if (B.workout.days[d] && B.workout.days[d].plan === wp.id) delete B.workout.days[d]; } }
+    if (D.steps.some(s => s.kind === "water")) { const P = S.parts || (S.parts = {}), W = P["body.water"] || (P["body.water"] = { days: {} }); W.days = W.days || {}; if (g.water) W.days[d] = g.water; else delete W.days[d]; }
   }
 
   // ---- editing ----
@@ -206,11 +253,14 @@ export function routineModule(ctx) {
   }
 
   function click(t) {
-    const a = t.closest("[data-rt],[data-rday],[data-rtick],[data-rex],[data-rmenu],[data-rwater],[data-redit],[data-rdel]"); if (!a) return false;
+    const a = t.closest("[data-rt],[data-rday],[data-rsupp],[data-rtick],[data-rex],[data-rmenu],[data-rwater],[data-redit],[data-rdel]"); if (!a) return false;
     const D = a.dataset;
     if (D.rt === "gym") gym(); else if (D.rt === "blank") blank(); else if (D.rt === "add") add(); else if (D.rt === "copy") copy();
     else if (D.rt === "drop") { if (confirm("روتین پاک شود؟")) { ctx.S.routine = null; ctx.save(); ctx.render(); } }
     else if (D.rday) { view = D.rday; ctx.render(); }
+    else if (D.rt === "plans") { classic = true; ctx.render(); scrollTo(0, 0); }
+    else if (D.rt === "reset") { const g = rec(view); g.done = {}; g.menu = {}; g.ex = {}; g.water = 0; mirror(view); ctx.save(); ctx.render(); }
+    else if (D.rsupp) { const B = ctx.S.body, r = B.diet.days[view] || (B.diet.days[view] = { done: [] }); r.done = r.done.includes(D.rsupp) ? r.done.filter(x => x !== D.rsupp) : [...r.done, D.rsupp]; ctx.save(); ctx.render(); }
     else if (D.redit) edit(D.redit);
     else if (D.rdel) { if (confirm("این قدم حذف شود؟")) { const D2 = R().days[wdOf(view)]; D2.steps = D2.steps.filter(x => x.id !== D.rdel); ctx.closeSheet(); ctx.save(); ctx.render(); } }
     else {
@@ -223,9 +273,9 @@ export function routineModule(ctx) {
       else if (D.rwater) { const n = +D.rwater; g.water = g.water === n ? n - 1 : n; }
       const after = steps.filter(s => isDone(s, g)).length;
       if (live && after === steps.length && before < steps.length) { ctx.gain(30, "body"); ctx.toast("روتین امروز کامل شد: ۳۰+ امتیاز"); }
-      ctx.save(); ctx.render();
+      mirror(view); ctx.save(); ctx.render();
     }
     return true;
   }
-  return { card, page, click, stepsOn, open: d => { view = d || today(); } };
+  return { card, page, has, classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
 }
