@@ -47,8 +47,15 @@ export function fitViewport() {
   // --app-h: the drawn height (the page itself scrolls now, like the ledger; only the desktop sidebar and sheets read it)
   const set = () => {
     const vv = window.visualViewport ? visualViewport.height : 0, h = Math.round(Math.max(innerHeight, vv));
+    const scrH = innerHeight < innerWidth ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
     document.documentElement.style.setProperty("--app-h", h + "px");
+    // the page is always taller than the whole screen (screen.height is right even when iOS reports the short viewport)
+    document.documentElement.style.setProperty("--min-h", Math.max(h, scrH) + 2 + "px");
+    const i = document.getElementById("vpinfo"); if (i) i.textContent = `${Math.round(innerHeight)} · ${Math.round(vv)} · ${scrH} · ${document.documentElement.scrollHeight} · ${sa ? "app" : "web"}`;
   };
+  // iOS 26/27 home-screen apps sometimes come back in the short viewport after a page change; a 1px scroll and back makes
+  // WebKit lay the page out against the full screen again (seen: a long page scrolled once is always right)
+  window.nudgeViewport = () => { if (!sa || innerWidth >= 1024) return; set(); requestAnimationFrame(() => { scrollTo(0, 1); requestAnimationFrame(() => { scrollTo(0, 0); set(); }); }); };
   set(); addEventListener("resize", set); window.visualViewport?.addEventListener("resize", set); addEventListener("orientationchange", () => setTimeout(set, 300)); addEventListener("pageshow", set); document.addEventListener("visibilitychange", () => document.hidden || setTimeout(set, 50));
   document.addEventListener("focusout", () => setTimeout(set, 60)); // after the keyboard closes
 }
