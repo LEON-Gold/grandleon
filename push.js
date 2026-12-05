@@ -3,7 +3,7 @@
 // Each timed task (every day or one day) becomes a reminder at its time (or a few minutes before); the System's timed
 // quests for today too; the morning coach and the night review are optional. The whole coming 14 days are sent at once
 // whenever they change. The server access key is made by the first device and kept in the synced data (S.pushKey).
-import { today, addDays } from "./jdate.js?v=39";
+import { today, addDays } from "./jdate.js?v=40";
 
 const API = "https://api.leongold.net/api/gl/push", LK = "grandleon.push";
 const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(r, c => c.charCodeAt(0)); };

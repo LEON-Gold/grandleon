@@ -2,8 +2,8 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=39";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=39";
+import { dimScore } from "./score.js?v=40";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=40";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -18,6 +18,7 @@ const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، د�
 - xp: کوچک ۱۰، متوسط ۲۰ تا ۳۰، سخت ۴۰ تا ۶۰. سختی را با tier بالا ببر؛ اگر دیروز بد گذشت، امروز را شدنی ولی جدی بگیر.
 - «assessment» نتیجه‌ی ارزیابی تخصصی من است (WHO-5، PHQ-2، GAD-2، PSS-4، UWES-3، SWLS، تنهایی ۳ سؤالی، فعالیت به سبک IPAQ، BMI). نقطه‌ی شروع را از آن بفهم و مأموریت‌ها را روی «weak»ها بچین، با تکیه بر «strong»ها.
 - اگر screeningFlags خالی نیست، مهربان و جدی باش، فشار را کم کن و پیشنهاد کن با روان‌شناس یا مشاور صحبت کنم؛ تشخیص نده.
+- «body.composition» آخرین آزمایش ترکیب بدن من است (InBody: وزن، عضله‌ی اسکلتی، چربی، درصد چربی، BMI، چربی احشایی، متابولیسم پایه، با محدوده‌ی نرمال و هدف‌های همان برگه) و «آزمایش قبلی». هر عددی که بیرون از نرمال است اولویت بدن است: برای کم کردن چربی و نگه داشتن یا بالا بردن عضله، مأموریت‌های بدن را با روتین و برنامه‌ی تمرین و رژیمم هماهنگ کن (پیاده‌روی، تمرین سر وقت، آب، خواب، رعایت وعده‌ها) و روند وزن ۳۰ روز اخیر را در نظر بگیر. اگر آزمایش قدیمی است (بیش از ۴ هفته)، یک آزمایش تازه پیشنهاد کن.
 - توصیه‌ی پزشکی، دارویی یا رژیم سخت نده؛ رژیم و تمرین فقط از برنامه‌ی مربی‌ام.
 - شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
 
@@ -46,6 +47,15 @@ export function coachModule(ctx) {
       money: { budgetMonth: L.total || 0, spent30d: mon.reduce((a, x) => a + x.amt, 0), budgets: L.budget, saving: ((P("money.save") || {}).items || []).map(i => ({ t: i.t, have: i.have, goal: i.total })) },
       people: ppl.map(x => ({ name: x.name, every: x.every, lastTalk: x.last ? daysBetween(x.last, t) + " روز پیش" : "هرگز", note: x.note || "" })),
       plans: { diet: s.body.diet.plans.length ? "دارد" : "هنوز ندارد", workout: s.body.workout.plans.length ? "دارد" : "هنوز ندارد" },
+      // everything about the body in one place (owner 2026-12-05: «بذارشون کنار داده‌های دیگه تا مربی راحت‌تر تصمیم بگیره»)
+      body: {
+        composition: ctx.inbody ? ctx.inbody.forCoach() : "",
+        weightLast30d: Object.entries(((P("body.weight") || {}).days) || {}).filter(([d]) => d >= addDays(t, -29)).sort().map(([d, w]) => faFull(d) + ": " + w + " کیلو"),
+        waterToday: (((P("body.water") || {}).days) || {})[t] || 0,
+        sleepLast7d: Object.entries(s.body.sleep.nights || {}).filter(([d]) => d >= addDays(t, -6)).sort().map(([d, n]) => ({ d: faFull(d), bed: n.bed, wake: n.wake })),
+        workoutDaysLast14d: Object.keys(s.body.workout.days || {}).filter(d => d >= addDays(t, -13)).length,
+        routineToday: ctx.routine.stepsOn(t).map(x => ({ t: x.t, time: x.time, done: x.ok })),
+      },
       system: { streak: y.streak, tier: Math.min(3, Math.floor(y.streak / 7)) + 1, last7: (y.log || []).slice(0, 7), todayQuests: y.q.map(q => ({ t: q.t, done: q.done })) },
       myTasksToday: s.quests.filter(q => !q.date || q.date === t).map(q => ({ t: q.t, time: q.time || "", repeat: q.date ? "یک‌بار" : "هر روز", done: s.done.includes(q.id) })),
       myTasksComing: s.quests.filter(q => q.date && q.date > t).map(q => ({ t: q.t, date: faFull(q.date) + "، " + weekday(q.date), time: q.time || "" })), goals: s.goals.map(g => ({ t: g.t, steps: g.steps.length, done: g.steps.filter(z => z.ok).length })),
@@ -55,8 +65,6 @@ export function coachModule(ctx) {
       lastNotes: (y.notes || []).slice(-3),
       focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
-      bodyComposition: ctx.inbody ? ctx.inbody.forCoach() : "",
-      routineToday: ctx.routine.stepsOn(t).map(x => ({ t: x.t, time: x.time, done: x.ok })),
     };
   }
 

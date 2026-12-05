@@ -8,7 +8,7 @@
 //   معنا   Satisfaction With Life Scale (Diener et al., 1985)
 // the rest are plain, objective questions (hours, months of savings, …). The screeners are not a diagnosis.
 // Data: S.assess = { draft: {answers}, cur: {day, answers, res}, hist: [{day, scores}] }.
-import { today } from "./jdate.js?v=39";
+import { today } from "./jdate.js?v=40";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
