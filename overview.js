@@ -4,8 +4,8 @@
 //  - Consistency Index: the last 30 days' completion, from the day logs; a day with no log inside the period counts as 0.
 //  - Growth Index: the weighted life score now against 30 days ago (or the first snapshot), in points.
 // The life score folds the eight dimensions into five categories with weights the owner can change (S.catW).
-import { dimScore, histAt, histFirst } from "./score.js?v=49";
-import { today, addDays, daysBetween } from "./jdate.js?v=49";
+import { dimScore, histAt, histFirst } from "./score.js?v=50";
+import { today, addDays, daysBetween } from "./jdate.js?v=50";
 
 export const CATS = [
   ["health", "سلامت و تناسب", ["body", "psyche"], 25],
@@ -159,6 +159,11 @@ export function overviewModule(ctx) {
         ${nextT && nextT.time ? `<span class="when num">ساعت ${nextT.time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])}</span>` : ""}
         ${focusT ? `<button class="pbtn" data-focus="go" data-t="${esc(focusT)}" data-k="${nextT ? nextT.k : "work"}"${run ? " disabled" : ""}>شروع تمرکز <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg></button>` : `<button class="pbtn" data-act="newq">+ کار تازه</button>`}</section>
 
+      <section class="card b-next"><div class="ch"><h2>بعدی‌های امروز</h2><button class="linkb" data-tab="cal">تقویم ←</button></div>
+        ${(() => { const L = tasksOn(t).filter(x => !x.ok && x.time && x.time >= nowS).sort((a, b) => a.time.localeCompare(b.time)).slice(0, 4);
+          return L.length ? L.map(x => `<div class="nx" style="--c:${cv(x.k)}"><b class="num">${x.time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])}</b><span>${esc(x.t)}</span></div>`).join("") : `<p class="hint">برای بقیه‌ی امروز کار ساعت‌داری نمانده.</p>`; })()}
+        <div class="two"><button class="add" data-pl="today">امروز را بچین</button><button class="add" data-pl="tomorrow">فردا را بچین</button></div></section>
+
       <section class="card b-timer"><div class="ch"><h2>زمان تمرکز</h2>${dots}</div>
         <div class="timer${run ? " on" : ""}"><div><small>${run ? esc(run.t) : "امروز"}</small><b id="ftime" class="num">${hms(run ? runSec() : ft)}</b></div>
           <button class="play" data-focus="${run ? "stop" : "go"}" aria-label="${run ? "توقف" : "شروع"}">${run ? `<svg viewBox="0 0 24 24"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></svg>`}</button></div>
@@ -176,17 +181,15 @@ export function overviewModule(ctx) {
         <div class="tile wide"><b class="num">${ft >= 60 ? (ft >= 3600 ? fa(Math.floor(ft / 3600)) + ":" + String(Math.floor(ft / 60) % 60).padStart(2, "0").replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]) : fa(Math.floor(ft / 60))) : "۰"}</b><small>${ft >= 3600 ? "ساعت" : "دقیقه"} تمرکز امروز</small></div>
       </div>
 
-      <section class="card b-week"><div class="ch"><h2>برنامه‌ی هفته</h2><button class="linkb" data-tab="cal">تقویم ←</button></div>
-        <div class="days">${wk.map(d => { const n = tasksOn(d).length, [, , dd] = ctx.g2j(d); return `<button class="day${d === d0 ? " on" : ""}${d === t ? " today" : ""}" data-ovday="${d}"><small>${"یدسچپجش"[new Date(d + "T12:00").getDay()]}</small><b class="num">${fa(dd)}</b>${n ? `<i></i>` : ""}</button>`; }).join("")}</div>
-        ${timeline(d0)}
-        <div class="two"><button class="add" data-pl="today">امروز را بچین</button><button class="add" data-pl="tomorrow">فردا را بچین</button></div></section>
+    </div>
+    <p class="motto">DISCIPLINE IS BUILT DAILY</p>`;
+  }
 
+  // «پیشرفت»: the long view (life score, the activity map, wins), moved off the home page (owner 2026-12-05: «یکم سازماندهی بده»)
+  function progress() {
+    const s = S(), y = ctx.sys.state(), G = growth(), lifeNow = G ? G.now : null, w = W(), A = wins();
+    return `<div class="bento">
       <section class="card b-heat"><div class="ch"><h2>نقشه‌ی فعالیت</h2><small class="eyebrow">۷ روز اخیر</small></div>${heat()}</section>
-
-      <section class="card b-goals"><div class="ch"><h2>اهداف</h2><span class="cnt num">${fa(active.length)}</span><button class="linkb" data-tab="goals">همه ←</button></div>
-        ${active.length ? active.slice(0, 5).map(g => { const ok = g.steps.filter(z => z.ok).length, p = g.steps.length ? ok / g.steps.length * 100 : 0;
-          return `<div class="grow" style="--c:${cv(g.s)}"><span class="gi" aria-hidden="true">${MI.goal}</span><div><b>${esc(g.t)}</b><small class="num">${fa(ok)} از ${fa(g.steps.length)} قدم${g.when ? " · تا " + esc(g.when) : ""}</small></div>${mini(p, fa(Math.round(p)) + " درصد")}</div>`; }).join("")
-          : `<div class="empty">هدف بزرگت را بنویس و به قدم‌های کوچک بشکن.<button class="add" data-tab="goals">+ هدف تازه</button></div>`}</section>
 
       <section class="card b-life"><div class="ch"><h2>امتیاز زندگی</h2><button class="linkb" data-act="catw">وزن‌ها</button></div>
         <div class="lifebig num">${lifeNow === null ? "–" : fa(Math.round(lifeNow))}<span>از ۱۰۰</span>${G && G.d !== null ? `<em class="${G.d >= 0 ? "up" : "down"}">${G.d >= 0 ? "▲" : "▼"} ${fa(Math.abs(Math.round(G.d * 10) / 10))}</em>` : ""}</div>
@@ -196,10 +199,8 @@ export function overviewModule(ctx) {
       <section class="card b-wins"><div class="ch"><h2>دستاوردها</h2></div>
         ${A.length ? `<div class="wins">${A.map(a => `<div class="win"><span class="medal" aria-hidden="true">${a[0]}</span><div><b>${a[1]}</b>${a[2] ? `<small>${a[2]}</small>` : ""}</div></div>`).join("")}</div>`
           : `<div class="empty">اولین دستاورد با اولین روز کامل می‌آید.</div>`}</section>
-    </div>
-    <p class="motto">DISCIPLINE IS BUILT DAILY</p>`;
+    </div>`;
   }
-
   function pick() {
     const L = tasksOn(today()).filter(x => !x.ok);
     ctx.sheet(`<h3>تمرکز روی چه کاری؟</h3>${L.length ? `<div class="picks">${L.map((x, i) => `<label class="ckl"><input type="radio" name="p" value="${i}"${i ? "" : " checked"}> ${esc(x.t)}</label>`).join("")}</div>` : ""}
@@ -222,5 +223,5 @@ export function overviewModule(ctx) {
         S().catW = v; ctx.toast("وزن‌ها ذخیره شد"); });
   }
   const brand = () => `<header class="brandbar"><img src="leaf.png" alt="" width="26" height="48"><div><b>گرند لئون</b><small>GRAND LEON · PERSONAL SYSTEM</small></div></header>`;
-  return { brand, page, weights, daily, consistency, growth, life, click, focusMin: () => Math.round(todayFocus() / 60) };
+  return { brand, page, progress, weights, daily, consistency, growth, life, click, focusMin: () => Math.round(todayFocus() / 60) };
 }

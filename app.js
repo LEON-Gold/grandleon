@@ -4,23 +4,23 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=49";
-import { partsModule, PARTS } from "./parts.js?v=49";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=49";
-import { systemModule, TARGET } from "./system.js?v=49";
-import { coachModule } from "./coach.js?v=49";
-import { syncModule } from "./sync.js?v=49";
-import { assessModule } from "./assess.js?v=49";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=49";
-import { pushModule } from "./push.js?v=49";
-import { overviewModule } from "./overview.js?v=49";
-import { routineModule } from "./routine.js?v=49";
-import { inbodyModule } from "./inbody.js?v=49";
-import { calendarModule } from "./calendar.js?v=49";
-import { autoGoals, checkLine } from "./autogoal.js?v=49";
-import { plannerModule } from "./planner.js?v=49";
-import { lockModule } from "./lock.js?v=49";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=49";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=50";
+import { partsModule, PARTS } from "./parts.js?v=50";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=50";
+import { systemModule, TARGET } from "./system.js?v=50";
+import { coachModule } from "./coach.js?v=50";
+import { syncModule } from "./sync.js?v=50";
+import { assessModule } from "./assess.js?v=50";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=50";
+import { pushModule } from "./push.js?v=50";
+import { overviewModule } from "./overview.js?v=50";
+import { routineModule } from "./routine.js?v=50";
+import { inbodyModule } from "./inbody.js?v=50";
+import { calendarModule } from "./calendar.js?v=50";
+import { autoGoals, checkLine } from "./autogoal.js?v=50";
+import { plannerModule } from "./planner.js?v=50";
+import { lockModule } from "./lock.js?v=50";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=50";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -253,12 +253,18 @@ function goals(all) {
   ${G.map(goalCard(all)).join("") || `<div class="empty">هدف بزرگت را بنویس و به قدم‌های کوچک بشکن.</div>`}
   ${all ? `<button class="btn wide" data-coach="goGoals">مربی هدف‌ها را بچیند</button><button class="add" data-coach="paste">وارد کردن جواب مربی</button><button class="add" data-act="newg">+ هدف تازه</button>` : ""}`;
 }
-function me() {
-  const L = S.log.slice(0, 14), top = Math.max(10, ...Object.values(S.stats));
-  return `${hero()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}<h2>امتیاز هر بُعد <small>از مأموریت‌ها و اهداف</small></h2>
-  <div class="stats">${DK.map(k => `<div class="stat" style="--c:${cv(k)}"><div class="k"><i></i>${DIMS[k][0]}</div><div class="v num">${fa(S.stats[k])}</div><div class="bar"><i style="width:${S.stats[k] / top * 100}%"></i></div></div>`).join("")}</div>
+// «پیشرفت» (the «آمار» tab): where you stand: level, the eight dimensions (each opens its parts), the life score and the history
+function progressPage() {
+  const L = S.log.slice(0, 14);
+  return `<h1 class="ptitle">پیشرفت</h1><p class="psub">سطح، هشت بُعد زندگی و روند. هر بُعد را بزن تا بخش‌هایش (رژیم، ورزش، پول، کتاب…) باز شود.</p>${hero()}${dims()}${ov.progress()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
-  <h2>تنظیمات</h2><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  `;
+}
+// home: greeting first, then the coach / evening cards and the assessment reminder, then the day
+const homeTop = pg => { const i = pg.indexOf('<div class="bento">'); return i < 0 ? dayCards() + intake() + pg : pg.slice(0, i) + dayCards() + intake() + pg.slice(i); };
+// «تنظیمات»: only settings
+function me() {
+  return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
@@ -371,8 +377,8 @@ function render() {
   { const w = PARTS.body.find(p => p.id === "body.water"); if (w) w.target = (S.body && S.body.waterGoal) || 8; } // the water goal from «روتین من»
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
-  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + dayCards() + intake() + ov.page() : tab === "today" ? hero() + `<button class="add" data-tab="cal">تقویم روز ›</button>` + sys.panel(DIMS, cv) + quests() + goals(false)
-    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : dims()) : tab === "goals" ? goals(true) : tab === "cal" ? cal.page() : me();
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + homeTop(ov.page()) : tab === "today" ? `<h1 class="ptitle">کارهای امروز</h1><p class="psub">مأموریت‌های سیستم و کارهای خودت؛ تیک بزن تا امتیاز بگیری.</p>` + sys.panel(DIMS, cv) + quests()
+    : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? goals(true) : tab === "cal" ? cal.page() : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
