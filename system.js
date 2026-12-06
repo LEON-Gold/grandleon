@@ -4,8 +4,8 @@
 // cannot be ticked without doing them; a few are ticked by hand. Quests left at midnight cost XP and bring a penalty
 // quest the next day; a full day grows the System streak, and every 7 days of streak the quests get harder.
 // «من برتر» is the owner's own 5- and 10-year vision (meaning.vision) and a target of 9 in every dimension.
-import { partRates, dimScore } from "./score.js?v=53";
-import { today, addDays, daysBetween } from "./jdate.js?v=53";
+import { partRates, dimScore } from "./score.js?v=54";
+import { today, addDays, daysBetween } from "./jdate.js?v=54";
 
 export const TARGET = 9;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
@@ -110,7 +110,7 @@ export function systemModule(ctx) {
       const real = y.q.filter(q => !q.pen), left = real.filter(q => !q.done).length, penLeft = y.q.some(q => q.pen && !q.done), gap = daysBetween(y.day, t);
       y.log.unshift({ day: y.day, done: real.length - left, of: real.length }); y.log = y.log.slice(0, 90);
       if (!left && !penLeft && gap === 1) { y.streak++; y.best = Math.max(y.best, y.streak); y.pen = 0; }
-      else { y.streak = 0; y.pen = (left || penLeft || gap > 1) ? Math.min(3, (y.pen || 0) + 1) : 0; ctx.gain(-(10 * left + (penLeft ? 30 : 0)), null); }
+      else { y.streak = 0; y.pen = (left || penLeft || gap > 1) ? Math.min(3, (y.pen || 0) + 1) : 0; if (!(S().auto && S().auto.lite === false)) { y.pen = 0; } else ctx.gain(-(10 * left + (penLeft ? 30 : 0)), null); }
     }
     y.day = t; y.q = generate();
     if (y.pen) y.q.unshift({ id: uid(), k: "body", t: y.pen > 1 ? `جریمه: ${fa(20 + 10 * y.pen)} دقیقه پیاده‌روی تند` : "جریمه: ۲۰ دقیقه پیاده‌روی تند", why: "دیروز مأموریت‌ها ناتمام ماند", xp: 0, check: null, pen: true, done: false });

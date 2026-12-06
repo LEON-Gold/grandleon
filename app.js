@@ -4,24 +4,25 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=53";
-import { partsModule, PARTS } from "./parts.js?v=53";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=53";
-import { systemModule, TARGET } from "./system.js?v=53";
-import { coachModule } from "./coach.js?v=53";
-import { visionModule } from "./vision.js?v=53";
-import { syncModule } from "./sync.js?v=53";
-import { assessModule } from "./assess.js?v=53";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=53";
-import { pushModule } from "./push.js?v=53";
-import { overviewModule } from "./overview.js?v=53";
-import { routineModule } from "./routine.js?v=53";
-import { inbodyModule } from "./inbody.js?v=53";
-import { calendarModule } from "./calendar.js?v=53";
-import { autoGoals, checkLine } from "./autogoal.js?v=53";
-import { plannerModule } from "./planner.js?v=53";
-import { lockModule } from "./lock.js?v=53";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=53";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=54";
+import { partsModule, PARTS } from "./parts.js?v=54";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=54";
+import { systemModule, TARGET } from "./system.js?v=54";
+import { coachModule } from "./coach.js?v=54";
+import { visionModule } from "./vision.js?v=54";
+import { syncModule } from "./sync.js?v=54";
+import { assessModule } from "./assess.js?v=54";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=54";
+import { pushModule } from "./push.js?v=54";
+import { overviewModule } from "./overview.js?v=54";
+import { routineModule } from "./routine.js?v=54";
+import { inbodyModule } from "./inbody.js?v=54";
+import { calendarModule } from "./calendar.js?v=54";
+import { autoGoals, checkLine } from "./autogoal.js?v=54";
+import { plannerModule } from "./planner.js?v=54";
+import { lockModule } from "./lock.js?v=54";
+import { autoModule } from "./auto.js?v=54";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=54";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -262,10 +263,10 @@ function progressPage() {
   `;
 }
 // home: greeting first, then the coach / evening cards and the assessment reminder, then the day
-const homeTop = pg => { const i = pg.indexOf('<div class="bento">'); return i < 0 ? dayCards() + intake() + pg : pg.slice(0, i) + dayCards() + intake() + pg.slice(i); };
+const homeTop = pg => { const i = pg.indexOf('<div class="bento">'), a = auto.card(); return i < 0 ? a + dayCards() + intake() + pg : pg.slice(0, i) + a + dayCards() + intake() + pg.slice(i); };
 // «تنظیمات»: only settings
 function me() {
-  return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}</section>${auto.setup()}<section class="card">${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
@@ -324,6 +325,8 @@ const inbody = inbodyModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
   go: () => { tab = "dims"; dim = "body"; sub = "inbody"; render(); top(); },
 });
+// «خودکار» (auto.js): data from iPhone Shortcuts (health, bank SMS, places) through the data repo's in/ folder
+const auto = autoModule({ get S() { return S; }, save: () => save(), render: () => render(), toast: t => toast(t), gain: (x, k) => gain(x, k), today, addDays: (d, n) => addD(d, n), fa });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
@@ -360,7 +363,7 @@ function goalsTick() {
 // missed steps of today get a new time (planner.reflow), and «روتین من» is read again; on open, on return and every 10 minutes
 function keepUp() {
   try { const m = planner.reflow(); if (m.length) { save(); render(); push.soon && push.soon(); toast(m.length === 1 ? `«${m[0].t}» عقب افتاد؛ مربی ساعت ${m[0].time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])} گذاشت` : `${fa(m.length)} کار عقب افتاده ساعت تازه گرفتند`); } } catch {}
-  routine.refresh();
+  routine.refresh(); auto.pull();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) keepUp(); });
 setInterval(() => { if (!document.hidden) keepUp(); }, 10 * 60e3);
@@ -411,6 +414,7 @@ document.addEventListener("click", e => {
   if (cal.click(e.target)) return;
   if (routine.click(e.target)) return;
   if (inbody.click(e.target)) return;
+  if (auto.click(e.target)) return;
   if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
   if (assessOn && assess.click(e.target)) return;
@@ -472,6 +476,7 @@ document.addEventListener("change", e => {
   const jp = e.target.closest(".jpick"); if (jp && !/_d$/.test(e.target.name)) jRelabel(jp);
   if (e.target.name === "rep") { const b = e.target.form.querySelector(".qdate"); if (b) b.hidden = e.target.value !== "o"; }
   if (push.change(e)) return;
+  if (auto.change(e.target)) return;
   body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
 render();
 

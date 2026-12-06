@@ -10,8 +10,8 @@
 //   projects work projects with a deadline and their tasks
 //   text     writing that changes slowly (vision, values)
 // Data: S.parts[partId] (each kind's own shape, see blank()).
-import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=53";
-import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=53";
+import { GOALS, STYLES, LENGTHS, WORK, BOOKS, recommend } from "./books.js?v=54";
+import { today, addDays, daysBetween, faDay, faFull, weekday, g2j, j2g, MONTHS, jPicker, readJ } from "./jdate.js?v=54";
 
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 2 });
 const money = n => Math.round(n).toLocaleString("fa-IR");
@@ -27,6 +27,8 @@ export const PARTS = {
   body: [
     { id: "body.weight", kind: "metric", name: "وزن", about: "وزن هر صبح، و روندش", unit: "کیلو", step: 0.1, mode: "last" },
     { id: "body.water", kind: "metric", name: "آب", about: "لیوان‌های آب امروز", unit: "لیوان", target: 8, step: 1, mode: "sum" },
+    { id: "body.steps", kind: "metric", name: "قدم", about: "خودکار از آیفون، هر شب", unit: "قدم", target: 8000, step: 500, mode: "sum" },
+    { id: "body.gym", kind: "metric", name: "ورزش و باشگاه", about: "خودکار: دقیقه‌های باشگاه (رسیدن تا رفتن) یا تمرین ساعت", unit: "دقیقه", target: 45, step: 15, mode: "sum" },
   ],
   mind: [
     { id: "mind.pick", kind: "pick", name: "کتاب برای من", about: "چند سؤال درباره‌ی سلیقه‌ات، و پنج کتاب پیشنهادی" },
@@ -42,6 +44,7 @@ export const PARTS = {
   ],
   work: [
     { id: "work.projects", kind: "projects", name: "پروژه‌ها", about: "هر پروژه، مهلتش و کارهایش" },
+    { id: "work.hours", kind: "metric", name: "ساعت کار", about: "خودکار: از رسیدن به مغازه تا رفتن", unit: "ساعت", step: 0.5, mode: "sum" },
     { id: "work.deep", kind: "metric", name: "کار عمیق", about: "ساعت‌های کار بی‌وقفه", unit: "ساعت", target: 4, step: 0.5, mode: "sum" },
     { id: "work.review", kind: "journal", name: "مرور هفتگی کار", about: "دستاوردها، درس‌ها، هفته‌ی بعد", period: "week", questions: ["این هفته چه چیزی به دست آوردم؟", "چه چیزی یاد گرفتم یا اشتباه کردم؟", "مهم‌ترین کار هفته‌ی بعد چیست؟"] },
   ],
