@@ -103,7 +103,7 @@ export function autoModule(ctx) {
     const W = P("body.weight").days, w = W[t] || lastOf(W), M = P("psyche.mood").e[t];
     const spent = P("money.ledger").tx.filter(x => x.day === t && x.dir === "out").reduce((s, x) => s + x.amt, 0);
     const tile = (title, val, body) => `<div class="qt"><div class="qh"><b>${title}</b><small>${val}</small></div><div class="qb">${body}</div></div>`;
-    const b = (q, txt, on, v = "") => `<button class="qbtn${on ? " on" : ""}" data-q="${q}"${v !== "" ? ` data-v="${v}"` : ""}>${txt}</button>`;
+    const b = (q, txt, on, v = "") => `<button class="qbtn${on ? " on" : ""}" data-qk="${q}"${v !== "" ? ` data-v="${v}"` : ""}>${txt}</button>`;
     const hrs = n => ((mins(n.wake) - mins(n.bed) + 1440) % 1440) / 60;
     const faces = ["😣", "🙁", "😐", "🙂", "😄"];
     return `<section class="card autoc"><div class="lv"><span>ثبت امروز، با یک لمس</span></div>
@@ -129,8 +129,8 @@ export function autoModule(ctx) {
   function click(t) {
     const m = t.closest("[data-moodtap]");
     if (m) { const E = P("psyche.mood").e, d = ctx.today(), had = E[d]; E[d] = { ...(had || {}), mood: +m.dataset.moodtap }; if (!had) ctx.gain(3, "psyche"); ctx.save(); ctx.render(); return true; }
-    const q = t.closest("[data-q]"); if (!q) return false;
-    const k = q.dataset.q, v = q.dataset.v, d = ctx.today(), a = A(), pl = a.place || (a.place = {}), done = msg => { if (msg) ctx.toast(msg); ctx.save(); ctx.render(); return true; };
+    const q = t.closest("[data-qk]"); if (!q) return false;
+    const k = q.dataset.qk, v = q.dataset.v, d = ctx.today(), a = A(), pl = a.place || (a.place = {}), done = msg => { if (msg) ctx.toast(msg); ctx.save(); ctx.render(); return true; };
     switch (k) {
       case "bed": a.bedAt = Date.now(); return done("شب بخیر؛ صبح «بیدار شدم» را بزن");
       case "wake": { const sl = ctx.S.body.sleep, bed = a.bedAt && Date.now() - a.bedAt < 16 * 36e5 ? hhmm(new Date(a.bedAt)) : sl.bed, had = sl.nights[d];

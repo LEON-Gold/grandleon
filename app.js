@@ -4,25 +4,25 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=55";
-import { partsModule, PARTS } from "./parts.js?v=55";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=55";
-import { systemModule, TARGET } from "./system.js?v=55";
-import { coachModule } from "./coach.js?v=55";
-import { visionModule } from "./vision.js?v=55";
-import { syncModule } from "./sync.js?v=55";
-import { assessModule } from "./assess.js?v=55";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=55";
-import { pushModule } from "./push.js?v=55";
-import { overviewModule } from "./overview.js?v=55";
-import { routineModule } from "./routine.js?v=55";
-import { inbodyModule } from "./inbody.js?v=55";
-import { calendarModule } from "./calendar.js?v=55";
-import { autoGoals, checkLine } from "./autogoal.js?v=55";
-import { plannerModule } from "./planner.js?v=55";
-import { lockModule } from "./lock.js?v=55";
-import { autoModule } from "./auto.js?v=55";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=55";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=56";
+import { partsModule, PARTS } from "./parts.js?v=56";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=56";
+import { systemModule, TARGET } from "./system.js?v=56";
+import { coachModule } from "./coach.js?v=56";
+import { visionModule } from "./vision.js?v=56";
+import { syncModule } from "./sync.js?v=56";
+import { assessModule } from "./assess.js?v=56";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=56";
+import { pushModule } from "./push.js?v=56";
+import { overviewModule } from "./overview.js?v=56";
+import { routineModule } from "./routine.js?v=56";
+import { inbodyModule } from "./inbody.js?v=56";
+import { calendarModule } from "./calendar.js?v=56";
+import { autoGoals, checkLine } from "./autogoal.js?v=56";
+import { plannerModule } from "./planner.js?v=56";
+import { lockModule } from "./lock.js?v=56";
+import { autoModule } from "./auto.js?v=56";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=56";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -263,7 +263,25 @@ function progressPage() {
   `;
 }
 // home: greeting first, then the coach / evening cards and the assessment reminder, then the day
-const homeTop = pg => { const i = pg.indexOf('<div class="bento">'), a = auto.card(); return i < 0 ? a + dayCards() + intake() + pg : pg.slice(0, i) + a + dayCards() + intake() + pg.slice(i); };
+const homeTop = pg => { const i = pg.indexOf('<div class="bento">'), a = auto.card() + catchCard(); return i < 0 ? a + dayCards() + intake() + pg : pg.slice(0, i) + a + dayCards() + intake() + pg.slice(i); };
+// «دیروز همه را انجام دادم» (owner 2026-12-07: «همه کارهای دیروز انجام شد، فقط وقت نداشتم داده وارد کنم»): one tap ticks
+// yesterday's routine (meals, workout, water), its tasks and the System's quests, gives back their points and the streak,
+// and fills water and sleep from the targets. Numbers only the owner knows (money, pages) are left alone.
+function catchUp(d) {
+  let xp = 0; const n = routine.tickAll(d);
+  const e = S.log.find(x => x.day === d); if (e && e.done < e.of) { const Q = S.quests.filter(q => isToday(q, d)), avg = Q.length ? Q.reduce((a, q) => a + (+q.xp || 0), 0) / Q.length : 10; xp += Math.round(avg * (e.of - e.done)); e.done = e.of; }
+  const qh = (S.qhist || {})[d]; if (qh) for (const v of Object.values(qh)) v[0] = v[1];
+  if (S.log[0] && S.log[0].day === d) { S.missed = 0; S.streak = Math.max(S.streak, 1); S.best = Math.max(S.best, S.streak); }
+  const Y = sys.state(), ye = (Y.log || []).find(x => x.day === d);
+  if (ye && ye.done < ye.of) { xp += 10 * (ye.of - ye.done); ye.done = ye.of; if (Y.log[0] === ye) { Y.pen = 0; Y.q = Y.q.filter(q => !q.pen); Y.streak = Math.max(Y.streak, 1); Y.best = Math.max(Y.best, Y.streak); } }
+  const P = S.parts || (S.parts = {}), W = P["body.water"] || (P["body.water"] = { days: {} }); if (!W.days[d]) W.days[d] = S.body.waterGoal || 8;
+  const sl = S.body.sleep; if (!sl.nights[d]) { const m = sl.mine || {}; sl.nights[d] = { bed: m.bed || sl.bed, wake: m.wake || sl.wake, q: 0 }; }
+  (S.caught || (S.caught = {}))[d] = 1; for (const k of Object.keys(S.caught).sort().slice(0, -30)) delete S.caught[k];
+  if (xp) gain(xp, null); save(); render();
+  toast(`دیروز کامل شد${n ? ` · ${fa(n)} قدم روتین تیک خورد` : ""}${xp ? ` · ${fa(xp)}+ امتیاز` : ""}`);
+}
+const catchCard = () => { const d = addD(today(), -1); if ((S.caught || {})[d] || !S.log.length && !(sys.state().log || []).length) return "";
+  return `<button class="btn wide ghost catchup" data-act="catchup">دیروز همه را انجام دادم ✓</button>`; };
 // «تنظیمات»: only settings
 function me() {
   return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}</section>${auto.setup()}<section class="card">${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
@@ -456,6 +474,7 @@ document.addEventListener("click", e => {
   if (a === "syncoff" && confirm("همگام‌سازی در این دستگاه قطع شود؟ اطلاعات روی دستگاه می‌ماند.")) { sync.disconnect(); render(); }
   if (a === "backup") { const code = "GL1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
     navigator.clipboard.writeText(code).then(() => toast("کد پشتیبان کپی شد؛ جایی امن نگهش دار"), () => sheet(`<h3>کد پشتیبان</h3><textarea rows="8" readonly>${code}</textarea>`, null, () => {})); }
+  if (a === "catchup") { catchUp(addD(today(), -1)); return; }
   if (a === "pinchange") { lock.change(); return; }
   if (a === "lock") { lock.lockNow(); return; }
   if (a === "faceid") { lock.face() ? lock.disableFace() : lock.enableFace(); return; }

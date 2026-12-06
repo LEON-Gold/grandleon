@@ -4,10 +4,10 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=55";
-import { estimate } from "./food.js?v=55";
-import { dayMetrics } from "./metrics.js?v=55";
-import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=55";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=56";
+import { estimate } from "./food.js?v=56";
+import { dayMetrics } from "./metrics.js?v=56";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=56";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -266,6 +266,15 @@ export function routineModule(ctx) {
     if (g.skip.prevDay == null) delete g.day; else g.day = g.skip.prevDay; delete g.skip; g._t = Date.now(); ctx.save(); ctx.render(); ctx.toast("برگشت؛ روز باشگاه است");
   }
 
+  // «دیروز همه را انجام دادم» (owner 2026-12-07): every step of a day ticked at once, then mirrored like hand ticks
+  function tickAll(d) {
+    const D = dayOf(d); if (!D) return 0; const g = rec(d); let n = 0;
+    for (const s of D.steps) { if (isDone(s, g)) continue; n++;
+      if (s.kind === "water") g.water = Math.max(g.water || 0, s.water || 0);
+      else if (s.kind === "workout" && s.ex && s.ex.length) s.ex.forEach(e => { g.ex[e.id] = true; });
+      else g.done[s.id] = true; }
+    g._t = Date.now(); mirror(d); return n;
+  }
   // the routine's ticks also fill «رژیم», «ورزش» and «آب» of the same day (plans from «روتین من»)
   function mirror(d) {
     const S = ctx.S, B = S.body, D = dayOf(d), g = R().log[d]; if (!D || !g) return;
@@ -421,5 +430,5 @@ export function routineModule(ctx) {
     }
     return true;
   }
-  return { card, page, has, meals, exercises, plans: () => { classic = true; }, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, open: d => { view = d || today(); } };
+  return { card, page, has, meals, exercises, plans: () => { classic = true; }, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, tickAll, open: d => { view = d || today(); } };
 }
