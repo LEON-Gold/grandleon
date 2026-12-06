@@ -1,8 +1,8 @@
 // Each day in numbers, for the coach and the outlook (owner 2026-12-05: «تخمین و محاسبه‌ی تمام موارد رژیم… همین‌طور برای ورزش
 // و باقی موارد هم که معیارهای خودش رو داره»): what was eaten (estimated calories, protein, carbs, fat, from food.js) next to
 // what the plan gives that day, the training done (sets, minutes, estimated calories burned), water, sleep, focus and spending.
-import { estimate, add, zero, exercise } from "./food.js?v=54";
-import { today, addDays } from "./jdate.js?v=54";
+import { estimate, add, zero, exercise } from "./food.js?v=55";
+import { today, addDays } from "./jdate.js?v=55";
 
 const hrs = n => { const m = t => { const [h, x] = String(t).split(":").map(Number); return h * 60 + (x || 0); }; let d = m(n.wake) - m(n.bed); if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
 const activeOn = (plans, d) => (plans || []).filter(p => p.start <= d && (!p.end || d <= p.end)).sort((a, b) => b.start.localeCompare(a.start))[0];

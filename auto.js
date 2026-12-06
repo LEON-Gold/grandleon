@@ -5,7 +5,8 @@
 //   health  every night (Shortcut «سلامت»): steps, sleep (bed/wake), weight, workout and mindful minutes
 //   sms     every bank SMS (Shortcut «پیامک بانک»): an amount and its direction → a transaction in «درآمد و خرج»
 //   place   arriving at / leaving the gym or work (location automations): minutes at the gym, hours at work
-// Plus one tap for the day's mood on the home page; nothing else is asked.
+// The owner did not want Shortcuts (2026-12-07), so the home card «ثبت امروز، با یک لمس» is the real way in:
+// every daily number is one or two taps. The inbox stays only in case a Shortcut is ever added.
 const REPO = "LEON-Gold/grandleon-data", API = `https://api.github.com/repos/${REPO}/contents/in`;
 const unb64 = s => decodeURIComponent(escape(atob(String(s).replace(/\s/g, ""))));
 const lat = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
@@ -88,54 +89,66 @@ export function autoModule(ctx) {
     return got;
   }
 
-  // home: what came in by itself today + the one tap for the mood
+  // home: «ثبت با یک لمس» (owner 2026-12-07: «شورت‌کات نیاز نیست، دکمه‌های راحت‌تر بذار تا هی تایپ نکنم»).
+  // Every daily number is one or two taps; nothing is typed.
+  const now = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const ago = ts => Math.max(1, Math.round((Date.now() - ts) / 6e4));
+  const lastOf = days => { const k = Object.keys(days).sort().pop(); return k ? days[k] : 0; };
+  const OUT = ["خوراک", "رفت‌وآمد", "رستوران و خوش‌گذرانی", "خرید", "خانه و قبض", "سایر"];
+  const AMT = [50e3, 100e3, 200e3, 500e3, 1e6, 2e6, 5e6];
+  const short = v => v >= 1e6 ? ctx.fa(v / 1e6) + " میلیون" : ctx.fa(v / 1e3) + " هزار";
   function card() {
-    const t = ctx.today(), L = A().log[t] || {}, y = A().log[ctx.addDays(t, -1)] || {}, fa = ctx.fa, M = P("psyche.mood").e[t];
-    const bits = [], sl = ctx.S.body.sleep.nights[t];
-    if (sl && sl.auto) bits.push(`خواب ${fa(Math.round(((mins(sl.wake) - mins(sl.bed) + 1440) % 1440) / 6) / 10)} ساعت`);
-    const st = L.steps || y.steps; if (st) bits.push(`${fa(st)} قدم${L.steps ? "" : " (دیروز)"}`);
-    if (L.gym) bits.push(`باشگاه ${fa(L.gym)} دقیقه`); if (L.work) bits.push(`کار ${fa(L.work)} ساعت`);
-    if (L.weight) bits.push(`وزن ${fa(L.weight)}`); if (L.tx) bits.push(`${fa(L.tx)} تراکنش بانک`);
+    const t = ctx.today(), fa = ctx.fa, a = A(), pl = a.place || (a.place = {}), sl = ctx.S.body.sleep, night = sl.nights[t];
+    const water = P("body.water").days[t] || 0, wg = ctx.S.body.waterGoal || 8, steps = P("body.steps").days[t] || 0, gym = P("body.gym").days[t] || 0, work = P("work.hours").days[t] || 0;
+    const W = P("body.weight").days, w = W[t] || lastOf(W), M = P("psyche.mood").e[t];
+    const spent = P("money.ledger").tx.filter(x => x.day === t && x.dir === "out").reduce((s, x) => s + x.amt, 0);
+    const tile = (title, val, body) => `<div class="qt"><div class="qh"><b>${title}</b><small>${val}</small></div><div class="qb">${body}</div></div>`;
+    const b = (q, txt, on, v = "") => `<button class="qbtn${on ? " on" : ""}" data-q="${q}"${v !== "" ? ` data-v="${v}"` : ""}>${txt}</button>`;
+    const hrs = n => ((mins(n.wake) - mins(n.bed) + 1440) % 1440) / 60;
     const faces = ["😣", "🙁", "😐", "🙂", "😄"];
-    return `<section class="card autoc"><div class="lv"><span>امروز، خودکار</span><b>${token() ? "" : `<button class="lnk" data-tab="me">روشن کن ›</button>`}</b></div>
-      <p class="hint">${bits.length ? bits.map(b => `<span class="nw">${b}</span>`).join(" · ") : token() ? "هنوز چیزی نیامده؛ میان‌برهای آیفون خودشان می‌فرستند." : "اول همگام‌سازی را در تنظیمات وصل کن، بعد میان‌برها را."}</p>
-      <div class="mood1"><small>حال امروز، یک لمس:</small>${faces.map((f, i) => `<button class="${M && M.mood === i + 1 ? "on" : ""}" data-moodtap="${i + 1}" aria-label="حال ${i + 1}">${f}</button>`).join("")}</div></section>`;
+    return `<section class="card autoc"><div class="lv"><span>ثبت امروز، با یک لمس</span></div>
+      <div class="qgrid">
+      ${tile("خواب", night ? `${fa(Math.round(hrs(night) * 10) / 10)} ساعت` : a.bedAt ? "خوابیدی " + fa0(new Date(a.bedAt)) : "—", b("bed", "خوابیدم", !!a.bedAt) + b("wake", "بیدار شدم", !!night))}
+      ${tile("آب", `${fa(water)} از ${fa(wg)} لیوان`, b("water", "+ یک لیوان", water >= wg, 1) + (water ? b("water", "−", false, -1) : ""))}
+      ${tile("باشگاه", gym ? `${fa(gym)} دقیقه` : pl.gym ? `${fa(ago(pl.gym))} دقیقه است که آنجایی` : "—", pl.gym ? b("gym", "تمرین تمام شد", true) : b("gym", "رسیدم باشگاه") + [30, 60, 90].map(m => b("gymm", fa(m) + "′", gym === m, m)).join(""))}
+      ${tile("کار", work ? `${fa(work)} ساعت` : pl.work ? `از ${fa0(new Date(pl.work))}` : "—", pl.work ? b("work", "رفتم از مغازه", true) : b("work", "رسیدم مغازه"))}
+      ${tile("قدم", steps ? fa(steps) : "—", [3e3, 5e3, 8e3, 1e4].map(v => b("steps", fa(v / 1e3) + " هزار", steps === v, v)).join(""))}
+      ${tile("وزن", w ? fa(w) + " کیلو" + (W[t] ? "" : " (قبلی)") : "—", w ? b("wt", "−", false, -0.1) + b("wt", W[t] ? "ثبت شد" : "همین", !!W[t], 0) + b("wt", "+", false, 0.1) : b("wtset", "اولین وزن"))}
+      </div>
+      <div class="qt wide"><div class="qh"><b>خرج امروز</b><small>${spent ? fa(spent) + " تومان" : "—"}</small></div>
+        <div class="qb">${a.cat ? `<span class="qsel">${esc0(a.cat)} ›</span>${AMT.map(v => b("amt", short(v), false, v)).join("")}${b("amt", "مبلغ دیگر", false, 0)}${b("cat", "×", false, "")}`
+          : OUT.map(c => b("cat", c, false, c)).join("") + b("cat", "+ درآمد", false, "in")}</div></div>
+      <div class="mood1"><small>حال امروز:</small>${faces.map((f, i) => `<button class="${M && M.mood === i + 1 ? "on" : ""}" data-moodtap="${i + 1}" aria-label="حال ${i + 1}">${f}</button>`).join("")}</div></section>`;
   }
+  const hhmm = d => String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const fa0 = d => hhmm(d).replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]);
+  const esc0 = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-  // settings: how to set up the Shortcuts, once
-  function setup() {
-    const on = !!token();
-    const step = (t, L) => `<details class="rec"><summary>${t}</summary><ol>${L.map(x => `<li>${x}</li>`).join("")}</ol></details>`;
-    const put = `«Get Contents of URL»: آدرس <code dir="ltr">https://api.github.com/repos/${REPO}/contents/in/</code> و بعد از آن «Current Date» (قالب <code dir="ltr">yyyyMMdd-HHmmss</code>) و <code dir="ltr">.json</code> — Method: <b>PUT</b> — Headers: <code dir="ltr">Authorization</code> = <code dir="ltr">Bearer</code> + فاصله + کلید (دکمه‌ی پایین) — Request Body: JSON با <code dir="ltr">message</code> = <code dir="ltr">x</code> و <code dir="ltr">content</code> = نتیجه‌ی «Base64 Encode»`;
-    return `<section class="card"><div class="lv"><span>ورود خودکار داده</span><b>${on ? "آماده" : "اول همگام‌سازی"}</b></div>
-      <p class="hint">یک بار میان‌برهای آیفون را می‌سازی؛ بعد خواب، قدم، وزن، باشگاه، ساعت کار و پیامک‌های بانک خودشان می‌آیند. در هر «Automation» گزینه‌ی <b>Run Immediately</b> را بزن تا چیزی نپرسد.</p>
-      ${on ? `<button class="add" data-act="autokey">کپی کلید برای میان‌برها</button>` : ""}
-      ${step("۱. سلامت، هر شب ساعت ۲۳:۳۰", [
-        "Shortcuts › Automation › + › Time of Day › ۲۳:۳۰، هر روز › Run Immediately › New Blank Automation.",
-        "«Find Health Samples»: Steps، Start Date is today → «Calculate Statistics» Sum → اسمش <b>steps</b>.",
-        "«Find Health Samples»: Sleep Analysis، Start Date in the last 1 day، مرتب بر اساس Start Date → اولی: Start Date با قالب <code dir='ltr'>HH:mm</code> = <b>bed</b>؛ آخری: End Date با قالب <code dir='ltr'>HH:mm</code> = <b>wake</b>.",
-        "(اگر ترازوی هوشمند داری) «Find Health Samples»: Weight، Limit 1، جدیدترین = <b>weight</b>. (اگر ساعت اپل داری) Workouts امروز، Duration جمع به دقیقه = <b>workout</b>؛ Mindful Minutes امروز = <b>mindful</b>.",
-        "«Text»: <code dir='ltr'>{\"k\":\"health\",\"steps\":steps,\"bed\":\"bed\",\"wake\":\"wake\",\"weight\":weight,\"workout\":workout,\"mindful\":mindful}</code> (به جای هر اسم، متغیرش را بگذار؛ هر کدام را نداری پاک کن).",
-        "«Base64 Encode» روی آن متن.", put]) }
-      ${step("۲. پیامک بانک", [
-        "Automation › + › Message › Message Contains: <b>ریال</b> (و اگر خواستی Sender: بانک) › Run Immediately.",
-        "«Text»: <code dir='ltr'>{\"k\":\"sms\",\"text\":\"…\"}</code> — به جای … متغیر <b>Shortcut Input › Content</b> را بگذار. (اگر متن پیامک چند خط است، به جای این، «Dictionary» با k = sms و text = Content بساز و «Get Dictionary Value» نه، خود Dictionary را بده.)",
-        "«Base64 Encode».", put,
-        "مبلغ، برداشت یا واریز را خودش می‌فهمد؛ دسته «سایر» می‌شود و بعداً اگر خواستی عوضش کن."]) }
-      ${step("۳. باشگاه و محل کار", [
-        "Automation › + › Arrive › مکان باشگاه › Run Immediately.",
-        "«Text»: <code dir='ltr'>{\"k\":\"place\",\"p\":\"gym\"}</code> → «Base64 Encode» → همان «Get Contents of URL».",
-        "یک Automation دیگر با <b>Leave</b> همان مکان و متن <code dir='ltr'>{\"k\":\"place\",\"p\":\"gym-out\"}</code>.",
-        "برای مغازه همین دو تا با <code dir='ltr'>work</code> و <code dir='ltr'>work-out</code>: ساعت کار خودش حساب می‌شود."]) }
-      <label class="chk"><input type="checkbox" data-autolite${A().lite !== false ? " checked" : ""}> بدون جریمه برای کارهایی که ثبت نشده</label></section>`;
-  }
+  function setup() { return ""; }
 
   function click(t) {
     const m = t.closest("[data-moodtap]");
     if (m) { const E = P("psyche.mood").e, d = ctx.today(), had = E[d]; E[d] = { ...(had || {}), mood: +m.dataset.moodtap }; if (!had) ctx.gain(3, "psyche"); ctx.save(); ctx.render(); return true; }
-    if (t.dataset.act === "autokey") { navigator.clipboard.writeText(token()).then(() => ctx.toast("کلید کپی شد؛ فقط در میان‌بر بچسبان")); return true; }
+    const q = t.closest("[data-q]"); if (!q) return false;
+    const k = q.dataset.q, v = q.dataset.v, d = ctx.today(), a = A(), pl = a.place || (a.place = {}), done = msg => { if (msg) ctx.toast(msg); ctx.save(); ctx.render(); return true; };
+    switch (k) {
+      case "bed": a.bedAt = Date.now(); return done("شب بخیر؛ صبح «بیدار شدم» را بزن");
+      case "wake": { const sl = ctx.S.body.sleep, bed = a.bedAt && Date.now() - a.bedAt < 16 * 36e5 ? hhmm(new Date(a.bedAt)) : sl.bed, had = sl.nights[d];
+        sl.nights[d] = { bed, wake: now(), q: had ? had.q || 0 : 0 }; delete a.bedAt; if (!had) ctx.gain(5, "body"); return done("صبح بخیر"); }
+      case "water": { const D = P("body.water").days, g = ctx.S.body.waterGoal || 8, x = Math.max(0, (D[d] || 0) + +v); D[d] = x; if (+v > 0) ctx.gain(x === g ? 15 : 1, "body"); return done(x === g && +v > 0 ? "آب امروز کامل شد" : ""); }
+      case "gym": if (pl.gym) { file({ k: "place", p: "gym-out", ts: Date.now() }, ""); ctx.gain(10, "body"); return done("خسته نباشی"); } pl.gym = Date.now(); return done("تمرین خوبی داشته باش");
+      case "gymm": { const g = P("body.gym").days; if (!g[d]) ctx.gain(10, "body"); g[d] = +v; return done(); }
+      case "work": if (pl.work) { file({ k: "place", p: "work-out", ts: Date.now() }, ""); return done("خسته نباشی"); } pl.work = Date.now(); return done("روز خوبی باشد");
+      case "steps": { const D = P("body.steps").days; if (!D[d]) ctx.gain(3, "body"); D[d] = +v; return done(); }
+      case "wt": { const D = P("body.weight").days, base = D[d] || lastOf(D); D[d] = Math.round((base + +v) * 10) / 10; return done(); }
+      case "wtset": { const x = parseFloat(lat(prompt("وزن (کیلو)") || "").replace("٫", ".")); if (x > 20) { P("body.weight").days[d] = Math.round(x * 10) / 10; return done(); } return true; }
+      case "cat": a.cat = v === "in" ? "درآمد" : v || ""; if (!a.cat) delete a.cat; return done();
+      case "amt": { let x = +v; if (!x) { x = n(prompt("مبلغ (تومان)") || ""); if (!x) return true; }
+        const inc = a.cat === "درآمد"; P("money.ledger").tx.push({ id: Math.random().toString(36).slice(2, 10), dir: inc ? "in" : "out", cat: inc ? "کار و فروش" : a.cat, amt: x, note: "", day: d });
+        const c = a.cat; delete a.cat; ctx.gain(2, "money"); return done(`${inc ? "درآمد" : c}: ${ctx.fa(x)} تومان ثبت شد`); }
+    }
     return false;
   }
-  function change(t) { if (t.matches("[data-autolite]")) { A().lite = t.checked; ctx.save(); return true; } return false; }
+  function change() { return false; }
   return { pull, card, setup, click, change, lite: () => A().lite !== false };
 }

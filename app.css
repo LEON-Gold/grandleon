@@ -975,3 +975,13 @@ details.rec { border-top: 1px solid rgba(255,255,255,.08); padding: 10px 0; }
 details.rec summary { cursor: pointer; font-weight: 700; color: #D4AF6A; }
 details.rec ol { margin: 8px 0 0; padding-inline-start: 20px; font-size: 13px; line-height: 1.9; }
 details.rec code { font-size: 11.5px; background: rgba(255,255,255,.06); padding: 1px 4px; border-radius: 4px; word-break: break-all; }
+.qgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.qt { background: rgba(255,255,255,.03); border: 1px solid rgba(212,175,106,.14); border-radius: 14px; padding: 10px; min-width: 0; }
+.qt.wide { margin-bottom: 12px; }
+.qh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+.qh b { font-size: 14px; } .qh small { color: #D4AF6A; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb { display: flex; flex-wrap: wrap; gap: 6px; }
+.qbtn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(212,175,106,.3); background: transparent; color: inherit; font: inherit; font-size: 13px; white-space: nowrap; }
+.qbtn:active { transform: scale(.96); }
+.qbtn.on { background: rgba(212,175,106,.22); border-color: #D4AF6A; color: #F2DDA9; }
+.qsel { align-self: center; color: #D4AF6A; font-weight: 700; font-size: 13px; flex-basis: 100%; }
