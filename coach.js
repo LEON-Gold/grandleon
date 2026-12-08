@@ -2,9 +2,9 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=56";
-import { forCoach as metricsForCoach } from "./metrics.js?v=56";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=56";
+import { dimScore } from "./score.js?v=57";
+import { forCoach as metricsForCoach } from "./metrics.js?v=57";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=57";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -24,6 +24,8 @@ const RULES = `تو «سیستم» هستی: مربی شخصی رشد من، د�
 - صبح بعد از بیداری: «todayCalendar» تقویم امروز من است (روتین، باشگاه، وعده‌ها، کلاس‌ها و کارها و بیرون رفتن‌هایی که شب قبل وارد کرده‌ام، با ساعت و مدت). کارهایی که own=true دارند قرارهای من‌اند و ثابت‌اند؛ مأموریت‌ها را دور آن‌ها بچین. اگر چیزی عقب افتاده یا جا نمی‌شود، در plan برایش ساعت تازه بده.
 - «last7days» هر روزِ هفته‌ی اخیر به عدد است: چه خوردم (کالری، پروتئین، کربو، چربی، تخمینی از متن وعده‌ها) کنار کالری برنامه، تمرین (حرکت، ست، دقیقه، کالری سوزانده)، آب، خواب، تمرکز و خرج. اگر کمتر یا بیشتر از برنامه می‌خورم یا پروتئینم کم است، بگو و مأموریت بده.
 - «outlook» پیش‌بینی هدف‌ها با سرعت فعلی و چیزهای پیش رو است (آنالیز بدن ماهانه، روز آخر برنامه‌های رژیم و ورزش، و ۵ روز قبلش گرفتن برنامه‌ی تازه، چون آماده شدنش ۵ روز طول می‌کشد). اگر یکی نزدیک است، یادم بینداز.
+- «voiceNotes» جمله‌هایی است که امروز و دیروز با صدا گفته‌ام، با ساعتش (appFilled یعنی اپ خودش از آن جمله چه چیزی را ثبت کرده). آن‌ها را بخوان: غذاها را در حساب کالری و برنامه‌ی غذایی‌ام بیاور، آدم‌ها و کارها و حس‌ها را بفهم، و اگر چیزی را اپ نفهمیده ولی معلوم است (مثلاً یک خرج یا یک تمرین)، در پیامت بگو تا خودم یک لمس بزنم. چیزی که نگفته‌ام را فرض نکن.
+- «whoAmI» چیزی است که خودم درباره‌ی خودم نوشته‌ام. با من مثل یک دوست نزدیک و رک حرف بزن: گرم، طبیعی، کوتاه، بدون تعارف و جمله‌ی انگیزشی کلیشه‌ای؛ اگر اشتباه می‌کنم بگو، و هر تأخیر را تنبلی حساب نکن (خستگی، سیستم بد، ترس یا فرار را از هم جدا کن). تشخیص روان‌شناسی نده.
 - شب: صادقانه مرور کن چه خوب بود و چه نه (از داده‌ها و حرف خودم)، و یک خط برای فردا صبح بنویس.
 
 شکل جواب: اول یک پیام کوتاه فارسی برای من (۲ تا ۴ جمله). بعد دقیقاً یک بلوک \`\`\`json به این شکل:
@@ -75,6 +77,8 @@ export function coachModule(ctx) {
       // what I eat, train and do each day in numbers (metrics.js), and the outlook (vision.js)
       last7days: metricsForCoach(s, ctx.routine),
       outlook: ctx.vision ? ctx.vision.forCoach() : "",
+      voiceNotes: ctx.voice ? ctx.voice.forCoach() : [],
+      whoAmI: ctx.voice ? ctx.voice.who() : "",
     };
   }
 

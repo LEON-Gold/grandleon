@@ -4,25 +4,26 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=56";
-import { partsModule, PARTS } from "./parts.js?v=56";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=56";
-import { systemModule, TARGET } from "./system.js?v=56";
-import { coachModule } from "./coach.js?v=56";
-import { visionModule } from "./vision.js?v=56";
-import { syncModule } from "./sync.js?v=56";
-import { assessModule } from "./assess.js?v=56";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=56";
-import { pushModule } from "./push.js?v=56";
-import { overviewModule } from "./overview.js?v=56";
-import { routineModule } from "./routine.js?v=56";
-import { inbodyModule } from "./inbody.js?v=56";
-import { calendarModule } from "./calendar.js?v=56";
-import { autoGoals, checkLine } from "./autogoal.js?v=56";
-import { plannerModule } from "./planner.js?v=56";
-import { lockModule } from "./lock.js?v=56";
-import { autoModule } from "./auto.js?v=56";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=56";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=57";
+import { partsModule, PARTS } from "./parts.js?v=57";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=57";
+import { systemModule, TARGET } from "./system.js?v=57";
+import { coachModule } from "./coach.js?v=57";
+import { visionModule } from "./vision.js?v=57";
+import { syncModule } from "./sync.js?v=57";
+import { assessModule } from "./assess.js?v=57";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=57";
+import { pushModule } from "./push.js?v=57";
+import { overviewModule } from "./overview.js?v=57";
+import { routineModule } from "./routine.js?v=57";
+import { inbodyModule } from "./inbody.js?v=57";
+import { calendarModule } from "./calendar.js?v=57";
+import { autoGoals, checkLine } from "./autogoal.js?v=57";
+import { plannerModule } from "./planner.js?v=57";
+import { lockModule } from "./lock.js?v=57";
+import { autoModule } from "./auto.js?v=57";
+import { voiceModule } from "./voice.js?v=57";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=57";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -263,7 +264,7 @@ function progressPage() {
   `;
 }
 // home: greeting first, then the coach / evening cards and the assessment reminder, then the day
-const homeTop = pg => { const i = pg.indexOf('<div class="bento">'), a = auto.card() + catchCard(); return i < 0 ? a + dayCards() + intake() + pg : pg.slice(0, i) + a + dayCards() + intake() + pg.slice(i); };
+const homeTop = pg => { const i = pg.indexOf('<div class="bento">'), a = voice.card() + auto.card() + catchCard(); return i < 0 ? a + dayCards() + intake() + pg : pg.slice(0, i) + a + dayCards() + intake() + pg.slice(i); };
 // «دیروز همه را انجام دادم» (owner 2026-12-07: «همه کارهای دیروز انجام شد، فقط وقت نداشتم داده وارد کنم»): one tap ticks
 // yesterday's routine (meals, workout, water), its tasks and the System's quests, gives back their points and the streak,
 // and fills water and sleep from the targets. Numbers only the owner knows (money, pages) are left alone.
@@ -284,7 +285,7 @@ const catchCard = () => { const d = addD(today(), -1); if ((S.caught || {})[d] |
   return `<button class="btn wide ghost catchup" data-act="catchup">دیروز همه را انجام دادم ✓</button>`; };
 // «تنظیمات»: only settings
 function me() {
-  return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}</section>${auto.setup()}<section class="card">${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
+  return `<h1 class="ptitle">تنظیمات</h1><section class="card"><label>اسم</label><input id="nm" value="${esc(S.name)}">${syncCard()}</section><section class="card"><label>مربی من را بشناسد</label><p class="hint">هر چه دوست داری مربی درباره‌ی تو بداند (مثل «من کی‌ام»)؛ با هر بار رفتن پیش مربی همراه می‌رود. فقط در داده‌های خصوصی خودت می‌ماند.</p><textarea id="whoami" rows="6" dir="auto">${esc((S.voice || {}).who || "")}</textarea></section>${auto.setup()}<section class="card">${push.card()}<button class="add" data-act="pinchange">${lock.isSet() ? "عوض کردن رمز ورود" : "ساختن رمز ورود"}</button>${lock.isSet() ? `<button class="add" data-act="faceid">${lock.face() ? "خاموش کردن Face ID در این دستگاه" : "باز شدن با Face ID"}</button>` : ""}<button class="add" data-act="lock">قفل کن</button><button class="add" data-act="backup">کپی کد پشتیبان</button><button class="add" data-act="restore">وارد کردن کد پشتیبان</button><button class="add" data-act="reset" style="color:var(--bad)">شروع از صفر</button></section>`;
 }
 
 // the first thing on «امروز» until the assessment is done; afterwards a monthly reminder
@@ -320,7 +321,7 @@ const sys = systemModule({
 });
 // the coach in the owner's Claude app (coach.js)
 const coach = coachModule({
-  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, get vision() { return vision; }, save: () => save(), render: () => render(), toast: t => toast(t),
+  get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, get vision() { return vision; }, get voice() { return voice; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 
@@ -345,6 +346,9 @@ const inbody = inbodyModule({
 });
 // «خودکار» (auto.js): data from iPhone Shortcuts (health, bank SMS, places) through the data repo's in/ folder
 const auto = autoModule({ get S() { return S; }, save: () => save(), render: () => render(), toast: t => toast(t), gain: (x, k) => gain(x, k), today, addDays: (d, n) => addD(d, n), fa });
+// «بگو» (voice.js): what Leon says is kept, filled where it can be, and handed to the coach
+const voice = voiceModule({ get S() { return S; }, get auto() { return auto; }, save: () => save(), render: () => render(), toast: t => toast(t), today, addDays: (d, n) => addD(d, n),
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), brief: () => { const y = sys.state(); return y.briefDay === today() && y.brief ? y.brief : ""; }, coachGo: () => coach.go() });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
@@ -432,6 +436,7 @@ document.addEventListener("click", e => {
   if (cal.click(e.target)) return;
   if (routine.click(e.target)) return;
   if (inbody.click(e.target)) return;
+  if (voice.click(e.target)) return;
   if (auto.click(e.target)) return;
   if (ov.click(e.target)) return;
   if (sys.click(e.target)) return;
@@ -496,7 +501,7 @@ document.addEventListener("change", e => {
   if (e.target.name === "rep") { const b = e.target.form.querySelector(".qdate"); if (b) b.hidden = e.target.value !== "o"; }
   if (push.change(e)) return;
   if (auto.change(e.target)) return;
-  body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } });
+  body.change(e); parts.change(e); if (e.target.id === "nm") { S.name = e.target.value.trim() || "لئون"; save(); } if (e.target.id === "whoami") { (S.voice || (S.voice = { notes: [] })).who = e.target.value.trim().slice(0, 20000); save(); toast("مربی حالا تو را بهتر می‌شناسد"); } });
 render();
 
 // a one-time import of data the owner gave in chat (app/start.json, not in git): items are added once, by title

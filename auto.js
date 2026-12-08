@@ -130,7 +130,11 @@ export function autoModule(ctx) {
     const m = t.closest("[data-moodtap]");
     if (m) { const E = P("psyche.mood").e, d = ctx.today(), had = E[d]; E[d] = { ...(had || {}), mood: +m.dataset.moodtap }; if (!had) ctx.gain(3, "psyche"); ctx.save(); ctx.render(); return true; }
     const q = t.closest("[data-qk]"); if (!q) return false;
-    const k = q.dataset.qk, v = q.dataset.v, d = ctx.today(), a = A(), pl = a.place || (a.place = {}), done = msg => { if (msg) ctx.toast(msg); ctx.save(); ctx.render(); return true; };
+    return act(q.dataset.qk, q.dataset.v);
+  }
+  // one action, from a tap or from a spoken sentence (voice.js); quiet = no toast and no repaint (the caller does both)
+  function act(k, v, quiet) {
+    const d = ctx.today(), a = A(), pl = a.place || (a.place = {}), done = msg => { if (quiet) return msg || true; if (msg) ctx.toast(msg); ctx.save(); ctx.render(); return true; };
     switch (k) {
       case "bed": a.bedAt = Date.now(); return done("شب بخیر؛ صبح «بیدار شدم» را بزن");
       case "wake": { const sl = ctx.S.body.sleep, bed = a.bedAt && Date.now() - a.bedAt < 16 * 36e5 ? hhmm(new Date(a.bedAt)) : sl.bed, had = sl.nights[d];
@@ -143,6 +147,17 @@ export function autoModule(ctx) {
       case "wt": { const D = P("body.weight").days, base = D[d] || lastOf(D); D[d] = Math.round((base + +v) * 10) / 10; return done(); }
       case "wtset": { const x = parseFloat(lat(prompt("وزن (کیلو)") || "").replace("٫", ".")); if (x > 20) { P("body.weight").days[d] = Math.round(x * 10) / 10; return done(); } return true; }
       case "cat": a.cat = v === "in" ? "درآمد" : v || ""; if (!a.cat) delete a.cat; return done();
+      case "spend": { const o = v || {}; if (!(o.amt > 0)) return false; const inc = o.dir === "in";
+        P("money.ledger").tx.push({ id: Math.random().toString(36).slice(2, 10), dir: inc ? "in" : "out", cat: inc ? "کار و فروش" : o.cat || "سایر", amt: o.amt, note: o.note || "", day: d, voice: 1 }); ctx.gain(2, "money"); return done(); }
+      case "sleepAt": { const sl = ctx.S.body.sleep, had = sl.nights[d]; sl.nights[d] = { bed: v.bed || (had && had.bed) || sl.bed, wake: v.wake || (had && had.wake) || sl.wake, q: had ? had.q || 0 : 0 }; delete a.bedAt; if (!had) ctx.gain(5, "body"); return done(); }
+      case "wtabs": { if (!(+v > 20)) return false; P("body.weight").days[d] = Math.round(+v * 10) / 10; return done(); }
+      case "gymin": if (!pl.gym) pl.gym = Date.now(); return done();
+      case "gymout": if (pl.gym) { file({ k: "place", p: "gym-out", ts: Date.now() }, ""); ctx.gain(10, "body"); } return done();
+      case "workin": if (!pl.work) pl.work = Date.now(); return done();
+      case "workout": if (pl.work) file({ k: "place", p: "work-out", ts: Date.now() }, ""); return done();
+      case "workh": { const w = P("work.hours").days; w[d] = Math.round(((w[d] || 0) + +v) * 10) / 10; return done(); }
+      case "metric": { const D = P(v.id).days; D[d] = Math.round(((D[d] || 0) + v.n) * 10) / 10; ctx.gain(3, v.id.split(".")[0]); return done(); }
+      case "mood": { const E = P("psyche.mood").e, had = E[d]; E[d] = { ...(had || {}), mood: +v }; if (!had) ctx.gain(3, "psyche"); return done(); }
       case "amt": { let x = +v; if (!x) { x = n(prompt("مبلغ (تومان)") || ""); if (!x) return true; }
         const inc = a.cat === "درآمد"; P("money.ledger").tx.push({ id: Math.random().toString(36).slice(2, 10), dir: inc ? "in" : "out", cat: inc ? "کار و فروش" : a.cat, amt: x, note: "", day: d });
         const c = a.cat; delete a.cat; ctx.gain(2, "money"); return done(`${inc ? "درآمد" : c}: ${ctx.fa(x)} تومان ثبت شد`); }
@@ -150,5 +165,5 @@ export function autoModule(ctx) {
     return false;
   }
   function change() { return false; }
-  return { pull, card, setup, click, change, lite: () => A().lite !== false };
+  return { pull, card, setup, click, change, act, P, lite: () => A().lite !== false };
 }

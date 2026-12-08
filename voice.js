@@ -1,0 +1,147 @@
+// «بگو» (owner 2026-12-08: «حال ندارم دونه دونه داده وارد کنم… مگر یه اپشن ویس بذاریم که هرچی میگم رو یادداشت کنه بده به مربی»):
+// one big mic button on «خانه». Leon says what happened, in plain Persian, even in the middle of doing it
+// («رسیدم باشگاه»، «دو لیوان آب خوردم»، «پنجاه تومن بنزین زدم»). Every sentence is kept with its time.
+// Simple things are filled right away on the phone (parse → auto.act): sleep, water, gym, work, steps, weight,
+// spending, study/meditation/deep work/fun minutes, mood. Everything is also handed to the coach: the notes go
+// inside «برو پیش مربی» (coach.js voiceNotes), so meals, people, ideas and feelings reach him too.
+// Speech: the browser's own recognition (fa-IR) when the phone has it; else a text box where the iPhone
+// keyboard's mic does the dictation.
+
+const lat = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const ONES = { "یک": 1, "یه": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6, "شیش": 6, "هفت": 7, "هشت": 8, "نه": 9, "ده": 10, "یازده": 11, "دوازده": 12, "سیزده": 13, "چهارده": 14, "پانزده": 15, "پونزده": 15, "شانزده": 16, "شونزده": 16, "هفده": 17, "هیفده": 17, "هجده": 18, "هیجده": 18, "نوزده": 19,
+  "بیست": 20, "سی": 30, "چهل": 40, "پنجاه": 50, "شصت": 60, "هفتاد": 70, "هشتاد": 80, "نود": 90, "صد": 100, "یکصد": 100, "دویست": 200, "سیصد": 300, "چهارصد": 400, "پانصد": 500, "پونصد": 500, "ششصد": 600, "شیشصد": 600, "هفتصد": 700, "هشتصد": 800, "نهصد": 900 };
+const W = Object.keys(ONES).sort((a, b) => b.length - a.length).join("|");
+// Persian number words → digits: «بیست و پنج» 25, «یک و نیم» 1.5, «نیم ساعت» 0.5; «نه» only before a unit (it also means «no»)
+export function numWords(text) {
+  let t = " " + lat(text).replace(/‌/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک") + " ";
+  t = t.replace(new RegExp(`(^|[\\s،,.])((?:(?:${W})(?:\\s+و\\s+(?:${W}))*)(?:\\s+و\\s+نیم)?)(?=[\\s،,.])`, "g"), (all, pre, grp) => {
+    const parts = grp.split(/\s+و\s+/); let sum = 0;
+    for (const p of parts) sum += p === "نیم" ? 0.5 : ONES[p] || 0;
+    if (parts.length === 1 && grp === "نه") return all; // decided below
+    return pre + sum;
+  });
+  t = t.replace(/(^|\s)نه(?=\s+(لیوان|دقیقه|ساعت|هزار|میلیون|تومن|تومان|کیلو|قدم))/g, "$19");
+  t = t.replace(/(^|\s)نیم(?=\s+(ساعت|لیوان|کیلو))/g, "$10.5");
+  t = t.replace(/(\d+(?:\.\d+)?)\s*و\s*نیم/g, (m, x) => String(+x + 0.5));
+  t = t.replace(/(\d)[,،٬](?=\d{3})/g, "$1").replace(/(\d)٫(\d)/g, "$1.$2");
+  return t.replace(/\s+/g, " ").trim();
+}
+const num = s => parseFloat(s);
+const hm = (h, m = 0, pm) => { h = +h; if (pm && h < 12) h += 12; return String(h % 24).padStart(2, "0") + ":" + String(+m || 0).padStart(2, "0"); };
+const CATS = [["رفت‌وآمد", /بنزین|اسنپ|تپسی|تاکسی|مترو|اتوبوس|کرایه|پارکینگ|ماشین/], ["رستوران و خوش‌گذرانی", /رستوران|کافه|قهوه|سینما|فست|پیتزا|برگر|بیرون غذا/],
+  ["خوراک", /ناهار|نهار|شام|صبحانه|صبحونه|نون|نان|میوه|سوپر|خوراکی|غذا|گوشت|مرغ|خرید خونه/], ["خانه و قبض", /قبض|اجاره|شارژ|برق|گاز|آب و برق|اینترنت|موبایل/], ["خرید", /لباس|کفش|خرید|گوشی|ساعت|عطر/]];
+
+// one sentence → actions for auto.act, and the labels shown under the note
+export function parse(text, nowD = new Date()) {
+  const ops = [], said = [];
+  const sentences = numWords(text).split(/(?<!\d)\.(?!\d)|[؟?!،,;\n]+|\s(?:بعدش|بعد|و بعد|ولی)\s/).map(x => x.trim()).filter(Boolean);
+  for (const s of sentences) {
+    let m;
+    // money: «۵۰ تومن بنزین زدم»، «۲ میلیون خرید کردم»، «۳۰۰ هزار تومن گرفتم»؛ «۵۰ تومن» alone means 50 thousand, as people say it
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(میلیون|هزار)?\s*(?:تومن|تومان|تومنی)?/)) && /(تومن|تومان|میلیون)/.test(s)) {
+      let amt = num(m[1]); const u = m[2]; amt = u === "میلیون" ? amt * 1e6 : u === "هزار" ? amt * 1e3 : /تومن|تومان/.test(s.slice(m.index, m.index + m[0].length + 8)) && amt < 1000 ? amt * 1e3 : amt;
+      const inc = /(گرفتم|واریز شد|واریز کرد|درآمد|فروختم|دستمزد|حقوق)/.test(s) && !/(خریدم|دادم|زدم)/.test(s);
+      const cat = inc ? "" : (CATS.find(([, re]) => re.test(s)) || ["سایر"])[0];
+      ops.push(["spend", { dir: inc ? "in" : "out", amt: Math.round(amt), cat, note: s.slice(0, 80) }]); said.push(`${inc ? "درآمد" : cat} ${Math.round(amt).toLocaleString("fa-IR")} تومان`); continue;
+    }
+    // water: «دو لیوان آب»، «یه بطری آب» (a bottle = 2 glasses)، «آب خوردم»
+    if ((m = s.match(/(\d+(?:\.\d+)?)?\s*(لیوان|بطری|شیشه)\s*آب/)) || /آب خوردم/.test(s)) {
+      const k = m ? (num(m[1]) || 1) * (m[2] === "لیوان" ? 1 : 2) : 1; ops.push(["water", Math.round(k)]); said.push(`آب +${Math.round(k).toLocaleString("fa-IR")}`); continue; }
+    // sleep: «دیشب ساعت ۱۲ خوابیدم ۷ بیدار شدم»، «خوابیدم»، «بیدار شدم»
+    const bedT = s.match(/(?:ساعت\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:شب\s*)?(?:خوابیدم|خوابم برد)/), wakeT = s.match(/(?:ساعت\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:صبح\s*)?(?:بیدار شدم|پاشدم|بلند شدم)/);
+    if (bedT || wakeT) { ops.push(["sleepAt", { bed: bedT ? (+bedT[1] === 12 && !/ظهر/.test(s) ? hm(0, bedT[2]) : hm(bedT[1], bedT[2], +bedT[1] >= 7 && +bedT[1] < 12 && !/صبح/.test(s))) : "", wake: wakeT ? hm(wakeT[1], wakeT[2]) : "" }]); said.push("خواب"); continue; }
+    if (/(دارم میخوابم|دارم می‌خوابم|میرم بخوابم|خوابیدم|شب بخیر)/.test(s)) { ops.push(["bed"]); said.push("خوابیدم"); continue; }
+    if (/(بیدار شدم|پاشدم|صبح بخیر)/.test(s)) { ops.push(["wake"]); said.push("بیدار شدم"); continue; }
+    // gym: «رسیدم باشگاه»، «تمرینم تموم شد»، «یک ساعت تمرین کردم»
+    if (/(باشگاه|تمرین|ورزش)/.test(s)) {
+      if ((m = s.match(/(\d+(?:\.\d+)?)\s*(دقیقه|ساعت)/))) { const mn = Math.round(num(m[1]) * (m[2] === "ساعت" ? 60 : 1)); ops.push(["gymm", mn]); said.push(`باشگاه ${mn.toLocaleString("fa-IR")}′`); continue; }
+      if (/(تموم|تمام|اومدم بیرون|برگشتم|زدم بیرون)/.test(s)) { ops.push(["gymout"]); said.push("تمرین تمام شد"); continue; }
+      if (/(رسیدم|اومدم|رفتم|هستم|دارم میرم|شروع)/.test(s)) { ops.push(["gymin"]); said.push("رسیدم باشگاه"); continue; }
+    }
+    // work: «رسیدم مغازه»، «از مغازه اومدم»، «۸ ساعت کار کردم»
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*ساعت\s*کار\s*(?:عمیق)/))) { ops.push(["metric", { id: "work.deep", n: num(m[1]) }]); said.push("کار عمیق"); continue; }
+    if (/(مغازه|سر کار|محل کار|دفتر)/.test(s) || /کار کردم/.test(s)) {
+      if ((m = s.match(/(\d+(?:\.\d+)?)\s*ساعت/)) && /کار/.test(s)) { ops.push(["workh", num(m[1])]); said.push(`کار ${num(m[1]).toLocaleString("fa-IR")} ساعت`); continue; }
+      if (/(از مغازه|تعطیل|بستم|اومدم بیرون|کارم تموم|برگشتم خونه)/.test(s)) { ops.push(["workout"]); said.push("رفتم از مغازه"); continue; }
+      if (/(رسیدم|اومدم|رفتم|هستم|باز کردم)/.test(s)) { ops.push(["workin"]); said.push("رسیدم مغازه"); continue; }
+    }
+    // weight, steps
+    if ((m = s.match(/وزن\S*\s*(?:شد|هست|هستم|امروز)?\s*(\d+(?:\.\d+)?)/) || s.match(/(\d+(?:\.\d+)?)\s*کیلو(?:م| شدم)/))) { ops.push(["wtabs", num(m[1])]); said.push(`وزن ${num(m[1]).toLocaleString("fa-IR")}`); continue; }
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(هزار)?\s*قدم/))) { const st = Math.round(num(m[1]) * (m[2] ? 1000 : 1)); ops.push(["steps", st]); said.push(`قدم ${st.toLocaleString("fa-IR")}`); continue; }
+    // minutes: study, meditation, fun
+    const mins = s.match(/(\d+(?:\.\d+)?)\s*(دقیقه|ساعت)/), mn = mins ? num(mins[1]) * (mins[2] === "ساعت" ? 60 : 1) : 0;
+    if (mn && /(مطالعه|خوندم|خواندم|درس|کتاب|یاد گرفتم|کلاس|دوره)/.test(s)) { ops.push(["metric", { id: "mind.study", n: Math.round(mn) }]); said.push(`مطالعه ${Math.round(mn).toLocaleString("fa-IR")}′`); continue; }
+    if (mn && /(مدیتیشن|تنفس|آرام)/.test(s)) { ops.push(["metric", { id: "psyche.calm", n: Math.round(mn) }]); said.push(`مدیتیشن ${Math.round(mn).toLocaleString("fa-IR")}′`); continue; }
+    if (mn && /(تفریح|بازی|فیلم|سریال|پیانو|بیرون بودم|گردش)/.test(s)) { ops.push(["metric", { id: "life.fun", n: Math.round(mn / 6) / 10 }]); said.push("تفریح"); continue; }
+    // mood
+    if (/حالم|حس|احساس|خستم|خسته‌ام|خسته ام|کلافه|ناراحت|خوشحال|عالیم|داغونم/.test(s)) {
+      const v = /(خوب نیست|خوب نبود|خوب نیستم)/.test(s) ? 2 : /(عالی|خیلی خوب|خوشحال|فوق)/.test(s) ? 5 : /(داغون|افتضاح|خیلی بد|ناامید)/.test(s) ? 1 : /(بد|ناراحت|کلافه|خستم|خسته)/.test(s) ? 2 : /(خوب|بهتر)/.test(s) ? 4 : 3;
+      ops.push(["mood", v]); said.push("حال امروز"); continue; }
+  }
+  return { ops, said };
+}
+
+export function voiceModule(ctx) {
+  const V = () => ctx.S.voice || (ctx.S.voice = { notes: [], who: "" });
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, live = "", listening = false;
+  const hhmm = ts => { const d = new Date(ts); return (String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")).replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]); };
+
+  // keep a sentence, fill what it says, remember how to undo it
+  function hear(text) {
+    text = String(text || "").trim(); if (!text) return;
+    const { ops, said } = parse(text), ids = ["body.water", "body.steps", "body.weight", "body.gym", "work.hours", "work.deep", "mind.study", "psyche.calm", "life.fun", "psyche.mood", "money.ledger"];
+    const snap = JSON.stringify({ p: Object.fromEntries(ids.map(i => [i, (ctx.S.parts || {})[i] || null])), n: ctx.S.body.sleep.nights, a: ctx.S.auto ? { place: ctx.S.auto.place, bedAt: ctx.S.auto.bedAt } : null });
+    let did = 0; for (const [k, v] of ops) { try { if (ctx.auto.act(k, v, true)) did++; } catch {} }
+    const L = V().notes; L.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: ctx.today(), t: text.slice(0, 600), said, undo: did ? snap : "" });
+    for (const x of L.slice(0, -6)) delete x.undo; // undo only for the last few
+    V().notes = L.slice(-200);
+    ctx.save(); ctx.render();
+    ctx.toast(said.length ? "ثبت شد: " + said.join("، ") : "یادداشت شد؛ مربی می‌خواندش");
+  }
+  function undo(id) {
+    const x = V().notes.find(n => n.id === id); if (!x) return;
+    if (x.undo) { const o = JSON.parse(x.undo), P = ctx.S.parts || (ctx.S.parts = {});
+      for (const [i, v] of Object.entries(o.p)) { if (v) P[i] = v; else delete P[i]; }
+      ctx.S.body.sleep.nights = o.n; if (o.a && ctx.S.auto) { ctx.S.auto.place = o.a.place || {}; if (o.a.bedAt) ctx.S.auto.bedAt = o.a.bedAt; else delete ctx.S.auto.bedAt; } }
+    V().notes = V().notes.filter(n => n.id !== id); ctx.save(); ctx.render(); ctx.toast(x.undo ? "پاک شد و داده‌هایش برگشت" : "پاک شد");
+  }
+
+  function listen() {
+    if (listening) { try { rec.stop(); } catch {} return; }
+    if (!SR) return typeBox();
+    rec = new SR(); rec.lang = "fa-IR"; rec.interimResults = true; rec.continuous = true; live = ""; let got = false;
+    rec.onresult = e => { let fin = "", tmp = ""; for (const r of e.results) (r.isFinal ? (fin += r[0].transcript + " ") : (tmp += r[0].transcript)); live = (fin + tmp).trim(); got = true; const el = document.getElementById("vlive"); if (el) el.textContent = live || "…"; };
+    rec.onerror = e => { listening = false; ctx.render(); if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { SRok = false; typeBox(); } };
+    rec.onend = () => { const t = live; listening = false; live = ""; if (got && t) hear(t); else ctx.render(); };
+    try { rec.start(); listening = true; ctx.render(); } catch { typeBox(); }
+  }
+  let SRok = true;
+  // the iPhone keyboard's own mic: the box opens with the keyboard up, Leon taps 🎤 on the keyboard and talks
+  function typeBox() {
+    ctx.sheet(`<h3>بگو چه شد</h3><p class="hint">روی میکروفونِ کیبورد بزن و حرف بزن؛ بعد «ثبت».</p><textarea name="t" rows="4" dir="auto" placeholder="مثلاً: رسیدم باشگاه، دو لیوان آب خوردم، پنجاه تومن بنزین زدم"></textarea>`, f => { hear(String(f.get("t") || "")); });
+    setTimeout(() => { const a = document.querySelector("#sheet textarea[name=t]"); if (a) a.focus(); }, 80);
+  }
+
+  function card() {
+    const t = ctx.today(), L = V().notes.filter(n => n.day === t).slice(-4).reverse();
+    const br = ctx.brief(), eve = new Date().getHours() >= 20 && L.length;
+    return `<section class="card voicec">${br ? `<p class="vbrief"><small>مربی</small>${esc(br)}</p>` : ""}<button class="vmic${listening ? " on" : ""}" data-vk="mic" aria-label="${listening ? "تمام" : "حرف بزن"}"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="vtx">${listening ? `<b>دارم گوش می‌دهم…</b><small id="vlive">${esc(live) || "حرف بزن؛ تمام شد دوباره بزن"}</small>` : `<b>بگو چه شد</b><small>هر چه انجام دادی یا داری انجام می‌دهی؛ خودش ثبت می‌کند و به مربی می‌دهد.</small>`}
+        ${SR && SRok ? `<button class="vtype" data-vk="type">نوشتن</button>` : ""}</div>
+      ${L.length ? `<ul class="vnotes">${L.map(n => `<li><time>${hhmm(n.ts)}</time><span>${esc(n.t)}${n.said.length ? `<em>✓ ${esc(n.said.join("، "))}</em>` : `<em class="c">برای مربی</em>`}</span><button data-vk="undo" data-id="${n.id}" aria-label="پاک کن">×</button></li>`).join("")}</ul>` : ""}
+      ${eve ? `<button class="btn wide vcoach" data-vk="coach">امروز را به مربی بده ›</button>` : ""}</section>`;
+  }
+  function click(t) {
+    const b = t.closest("[data-vk]"); if (!b) return false;
+    const k = b.dataset.vk;
+    if (k === "coach") { ctx.coachGo(); return true; }
+    if (k === "mic") listen(); else if (k === "type") typeBox(); else if (k === "undo") undo(b.dataset.id);
+    return true;
+  }
+  // for the coach: the last two days' notes, with what the app already filled
+  function forCoach() { const t = ctx.today(), y = ctx.addDays(t, -1); return V().notes.filter(n => n.day === t || n.day === y).map(n => ({ day: n.day === t ? "امروز" : "دیروز", time: hhmm(n.ts), said: n.t, appFilled: n.said.join("، ") })); }
+  const who = () => V().who || "";
+  return { card, click, hear, forCoach, who, parse };
+}
