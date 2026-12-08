@@ -5,9 +5,9 @@
 //     against the goal's own end date (the app's arithmetic; the coach's own words come back through «وارد کن»: S.outlook)
 //  2. what is ahead: the monthly InBody (30 days after the last), each diet / workout plan's last day, and 5 days before it
 //     «برنامه‌ی تازه بگیر» (making a plan takes 5 days). planner.agenda() puts them on their dates; a missed one stays on today.
-import { CHECKS, measure } from "./autogoal.js?v=58";
-import { lastDays } from "./metrics.js?v=58";
-import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=58";
+import { CHECKS, measure } from "./autogoal.js?v=59";
+import { lastDays } from "./metrics.js?v=59";
+import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=59";
 
 const PREP = 5, INBODY = 30;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });

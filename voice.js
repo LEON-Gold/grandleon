@@ -83,6 +83,36 @@ export function parse(text, nowD = new Date()) {
   return { ops, said };
 }
 
+// «تقویم» by voice (owner 2026-12-09): «فردا ساعت پنج عصر جلسه با علی» → {d: tomorrow, time: "17:00", t: "جلسه با علی"}.
+// The day words are read before numWords (it would turn «سه‌شنبه» into «3 شنبه»). No period said: 1–6 is afternoon, 7–11 morning.
+const WDS = [["پنج شنبه", 4], ["پنجشنبه", 4], ["چهار شنبه", 3], ["چهارشنبه", 3], ["سه شنبه", 2], ["سشنبه", 2], ["دو شنبه", 1], ["دوشنبه", 1], ["یک شنبه", 0], ["یکشنبه", 0], ["جمعه", 5], ["شنبه", 6]];
+const addD = (d, n) => { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + n); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+export function parseEvent(text, base) {
+  let r = " " + lat(text).replace(/‌/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[؟?!.،,]/g, " ").replace(/\s+/g, " ") + " ", d = null, m;
+  const cut = re => { const x = r.match(re); if (x) r = r.replace(x[0], " "); return x; };
+  if (cut(/\sپس ?فردا(?:\s*(?:صبح|شب|عصر|ظهر))?(?=\s)/)) d = addD(base, 2);
+  else if (cut(/\sفردا(?=\s)/)) d = addD(base, 1);
+  else if ((m = cut(/\s(امروز|امشب)(?=\s)/))) { d = base; if (m[1] === "امشب") r += " شب "; }
+  else if ((m = r.match(/\s(\S+)\s+روز\s+(?:دیگه|دیگر|بعد)(?=\s)/))) { const n = parseFloat(numWords(m[1])); if (n > 0) { r = r.replace(m[0], " "); d = addD(base, Math.round(n)); } }
+  if (!d) for (const [w, k] of WDS) { const x = r.match(new RegExp("\\s(?:این\\s+|همین\\s+)?" + w + "(?:\\s+(?:بعد|آینده|دیگه|دیگر|هفته\\s+بعد))?(?=\\s)")); if (x) {
+    r = r.replace(x[0], " "); const now = new Date(base + "T12:00").getDay(); let n = (k - now + 7) % 7; if (!n) n = 7; d = addD(base, n); break; } }
+  r = " " + numWords(r) + " ";
+  let time = "", h = -1, mi = 0;
+  if ((m = cut(/\s(?:ساعت\s*)(\d{1,2}(?:\.\d+)?)(?:\s*[:.]\s*(\d{1,2}))?(?:\s*و\s*(ربع|\d{1,2}\s*دقیقه))?(?=\s)/)) || (m = cut(/\s(\d{1,2})[:](\d{2})(?=\s)/))) {
+    const v = parseFloat(m[1]); h = Math.floor(v); mi = Math.round((v - h) * 60) + (m[2] ? +m[2] : 0) + (m[3] ? (m[3] === "ربع" ? 15 : parseInt(m[3])) : 0);
+  }
+  if (h >= 0) {
+    const pd = cut(/\s(صبح|ظهر|بعد از ظهر|بعدازظهر|عصر|شب)(?=\s)/), p = pd ? pd[1] : "";
+    if (p === "صبح") { if (h === 12) h = 0; }
+    else if (p === "ظهر") { if (h < 5) h += 12; }
+    else if (p) { if (h < 12 && (p !== "شب" || h >= 5)) h += 12; }
+    else if (h >= 1 && h <= 6) h += 12;
+    if (h < 24 && mi < 60) time = String(h).padStart(2, "0") + ":" + String(mi).padStart(2, "0");
+  }
+  let t = r.replace(/\s(?:من|که|و)\s/g, " ").replace(/\s(?:قرار|برنامه)\s+(?:دارم|هست|است)?\s*$/, " ").replace(/\s(?:دارم|هست|است|داریم|باید\s+برم|میرم|می\s+رم)\s*$/, " ").replace(/^\s*(?:باید|قراره|می\s*خوام|میخوام)\s/, " ").replace(/\s+/g, " ").trim();
+  return { d, time, t };
+}
+
 const MODEL = "lib/fa.tar.gz?v=1", VOSKJS = "lib/vosk.js?v=1";
 let modelP = null;
 const loadScript = src => new Promise((ok, bad) => { if (window.Vosk) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
@@ -114,12 +144,28 @@ export function voiceModule(ctx) {
   const hhmm = ts => { const d = new Date(ts); return (String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")).replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]); };
 
   // keep a sentence, fill what it says, remember how to undo it
-  function hear(text) {
+  // a planned thing for the calendar: a one-day task (the planner shows S.quests with date + time in the day)
+  function toCal(ev, day) {
+    const q = { id: "v" + Math.random().toString(36).slice(2, 9), t: ev.t || "کار", s: "work", xp: 20, date: ev.d || day, time: ev.time };
+    if (!q.time) delete q.time; ctx.S.quests.push(q); return q;
+  }
+  function hear(text, calDay) {
     text = String(text || "").trim(); if (!text) return;
+    if (calDay) { // «تقویم»: everything said is something planned
+      const ev = parseEvent(text, ctx.today()), q = toCal(ev, calDay), L = V().notes;
+      L.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: ctx.today(), t: text.slice(0, 600), said: ["تقویم"], q: q.id }); V().notes = L.slice(-200);
+      ctx.save(); if (ctx.calOpen) ctx.calOpen(q.date); ctx.render();
+      ctx.toast("در تقویم: " + q.t + " · " + (q.date === ctx.today() ? "امروز" : q.date === ctx.addDays(ctx.today(), 1) ? "فردا" : (ctx.faDay ? ctx.faDay(q.date) : q.date)) + (q.time ? " ساعت " + q.time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]) : ""));
+      return;
+    }
+    // on «خانه» only the part from the day word on is the plan («دو لیوان آب خوردم پس فردا ساعت ده دندونپزشکی»)
+    const dw = text.replace(/\u200c/g, " ").search(/(^|\s)(پس ?فردا|فردا|امشب|(?:یک|دو|سه|چهار|پنج)? ?شنبه|جمعه|\S+ روز (?:دیگه|دیگر|بعد))(?=\s|$)/);
+    const ev0 = dw < 0 ? {} : parseEvent(text.replace(/\u200c/g, " ").slice(dw), ctx.today()), plan = ev0.d && ev0.time && ev0.d > ctx.today() ? toCal(ev0) : null;
     const { ops, said } = parse(text), ids = ["body.water", "body.steps", "body.weight", "body.gym", "work.hours", "work.deep", "mind.study", "psyche.calm", "life.fun", "psyche.mood", "money.ledger"];
     const snap = JSON.stringify({ p: Object.fromEntries(ids.map(i => [i, (ctx.S.parts || {})[i] || null])), n: ctx.S.body.sleep.nights, a: ctx.S.auto ? { place: ctx.S.auto.place, bedAt: ctx.S.auto.bedAt } : null });
     let did = 0; for (const [k, v] of ops) { try { if (ctx.auto.act(k, v, true)) did++; } catch {} }
-    const L = V().notes; L.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: ctx.today(), t: text.slice(0, 600), said, undo: did ? snap : "" });
+    if (plan) said.push("تقویم");
+    const L = V().notes; L.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: ctx.today(), t: text.slice(0, 600), said, undo: did ? snap : "", ...(plan ? { q: plan.id } : {}) });
     for (const x of L.slice(0, -6)) delete x.undo; // undo only for the last few
     V().notes = L.slice(-200);
     ctx.save(); ctx.render();
@@ -130,14 +176,16 @@ export function voiceModule(ctx) {
     if (x.undo) { const o = JSON.parse(x.undo), P = ctx.S.parts || (ctx.S.parts = {});
       for (const [i, v] of Object.entries(o.p)) { if (v) P[i] = v; else delete P[i]; }
       ctx.S.body.sleep.nights = o.n; if (o.a && ctx.S.auto) { ctx.S.auto.place = o.a.place || {}; if (o.a.bedAt) ctx.S.auto.bedAt = o.a.bedAt; else delete ctx.S.auto.bedAt; } }
-    V().notes = V().notes.filter(n => n.id !== id); ctx.save(); ctx.render(); ctx.toast(x.undo ? "پاک شد و داده‌هایش برگشت" : "پاک شد");
+    if (x.q) ctx.S.quests = ctx.S.quests.filter(q => q.id !== x.q);
+    V().notes = V().notes.filter(n => n.id !== id); ctx.save(); ctx.render(); ctx.toast(x.undo || x.q ? "پاک شد و داده‌هایش برگشت" : "پاک شد");
   }
 
   // Vosk: mic → AudioContext → recognizer in the worker; the words show while Leon talks; the second tap ends it
-  let ac = null, stream = null, node = null, krec = null, fin = "", loading = -1, ending = false;
+  let ac = null, stream = null, node = null, krec = null, fin = "", loading = -1, ending = false, calTo = null;
   const show = () => { const el = document.getElementById("vlive"); if (el) el.textContent = live || "…"; };
-  async function listen() {
+  async function listen(to) {
     if (listening) return stopV();
+    calTo = to || null;
     if (loading >= 0 || ending) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !navigator.mediaDevices || !window.WebAssembly || !window.Worker) return listenSR();
@@ -169,7 +217,7 @@ export function voiceModule(ctx) {
     if (r) { await new Promise(ok => { r.on("result", ok); setTimeout(ok, 3000); r.retrieveFinalResult(); }); try { r.remove(); } catch {} }
     krec = null; ending = false;
     const t = (fin.trim() || live.trim()); fin = ""; live = "";
-    if (t) hear(t); else { ctx.render(); ctx.toast("چیزی نشنیدم؛ دوباره بزن و بلندتر بگو"); }
+    if (t) hear(t, calTo); else { ctx.render(); ctx.toast("چیزی نشنیدم؛ دوباره بزن و بلندتر بگو"); }
   }
   // the browser's own recognition: only where Vosk can't run
   function listenSR() {
@@ -178,12 +226,13 @@ export function voiceModule(ctx) {
     rec = new SR(); rec.lang = "fa-IR"; rec.interimResults = true; rec.continuous = true; live = ""; let got = false;
     rec.onresult = e => { let fin = "", tmp = ""; for (const r of e.results) (r.isFinal ? (fin += r[0].transcript + " ") : (tmp += r[0].transcript)); live = (fin + tmp).trim(); got = true; const el = document.getElementById("vlive"); if (el) el.textContent = live || "…"; };
     rec.onerror = e => { listening = false; ctx.render(); if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { SRok = false; typeBox(); } };
-    rec.onend = () => { const t = live; listening = false; live = ""; if (got && t) hear(t); else ctx.render(); };
+    rec.onend = () => { const t = live; listening = false; live = ""; if (got && t) hear(t, calTo); else ctx.render(); };
     try { rec.start(); listening = true; ctx.render(); } catch { typeBox(); }
   }
   let SRok = true;
   // the iPhone keyboard's own mic: the box opens with the keyboard up, Leon taps 🎤 on the keyboard and talks
-  function typeBox() {
+  function typeBox(to) {
+    if (to) return ctx.sheet(`<h3>چه برنامه‌ای داری؟</h3><p class="hint">روز و ساعتش را هم بگو.</p><textarea name="t" rows="3" dir="auto" placeholder="مثلاً: فردا ساعت پنج عصر دندان‌پزشکی"></textarea>`, f => { hear(String(f.get("t") || ""), to); }), setTimeout(() => { const a = document.querySelector("#sheet textarea[name=t]"); if (a) a.focus(); }, 80);
     ctx.sheet(`<h3>بگو چه شد</h3><p class="hint">روی میکروفونِ کیبورد بزن و حرف بزن؛ بعد «ثبت».</p><textarea name="t" rows="4" dir="auto" placeholder="مثلاً: رسیدم باشگاه، دو لیوان آب خوردم، پنجاه تومن بنزین زدم"></textarea>`, f => { hear(String(f.get("t") || "")); });
     setTimeout(() => { const a = document.querySelector("#sheet textarea[name=t]"); if (a) a.focus(); }, 80);
   }
@@ -197,15 +246,24 @@ export function voiceModule(ctx) {
       ${L.length ? `<ul class="vnotes">${L.map(n => `<li><time>${hhmm(n.ts)}</time><span>${esc(n.t)}${n.said.length ? `<em>✓ ${esc(n.said.join("، "))}</em>` : `<em class="c">برای مربی</em>`}</span><button data-vk="undo" data-id="${n.id}" aria-label="پاک کن">×</button></li>`).join("")}</ul>` : ""}
       ${eve ? `<button class="btn wide vcoach" data-vk="coach">امروز را به مربی بده ›</button>` : ""}</section>`;
   }
+  // «تقویم»: the same mic, for what is planned; without a day it goes on the day being looked at
+  function calCard(d) {
+    const me = calTo === d && (listening || loading >= 0 || ending);
+    return `<section class="card voicec vcal"><button class="vmic${me && listening ? " on" : ""}" data-vk="calmic" data-d="${d}" aria-label="${me && listening ? "تمام" : "برنامه را بگو"}"${loading >= 0 || ending ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="vtx">${me && loading >= 0 ? `<b>یک لحظه…</b><small id="vlive">فقط بار اول: موتور صدای فارسی را می‌آورم…</small>` : me && ending ? `<b>دارم می‌نویسم…</b><small id="vlive">${esc(live) || "…"}</small>` : me && listening ? `<b>دارم گوش می‌دهم…</b><small id="vlive">${esc(live) || "بگو؛ تمام شد دوباره بزن"}</small>` : `<b>برنامه‌ات را بگو</b><small>مثلاً «فردا ساعت پنج عصر دندان‌پزشکی»؛ خودش در تقویم می‌نشیند.</small>`}
+        ${listening || loading >= 0 || ending ? "" : `<button class="vtype" data-vk="caltype" data-d="${d}">نوشتن</button>`}</div></section>`;
+  }
   function click(t) {
     const b = t.closest("[data-vk]"); if (!b) return false;
     const k = b.dataset.vk;
+    if (k === "calmic") { listen(b.dataset.d); return true; }
+    if (k === "caltype") { typeBox(b.dataset.d); return true; }
     if (k === "coach") { ctx.coachGo(); return true; }
-    if (k === "mic") listen(); else if (k === "type") typeBox(); else if (k === "undo") undo(b.dataset.id);
+    if (k === "mic") listen(null); else if (k === "type") typeBox(); else if (k === "undo") undo(b.dataset.id);
     return true;
   }
   // for the coach: the last two days' notes, with what the app already filled
   function forCoach() { const t = ctx.today(), y = ctx.addDays(t, -1); return V().notes.filter(n => n.day === t || n.day === y).map(n => ({ day: n.day === t ? "امروز" : "دیروز", time: hhmm(n.ts), said: n.t, appFilled: n.said.join("، ") })); }
   const who = () => V().who || "";
-  return { card, click, hear, forCoach, who, parse };
+  return { card, calCard, click, hear, forCoach, who, parse };
 }

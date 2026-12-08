@@ -2,9 +2,9 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=58";
-import { forCoach as metricsForCoach } from "./metrics.js?v=58";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=58";
+import { dimScore } from "./score.js?v=59";
+import { forCoach as metricsForCoach } from "./metrics.js?v=59";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=59";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
