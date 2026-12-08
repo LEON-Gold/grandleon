@@ -1,0 +1,2 @@
+lib/vosk.js: vosk-browser 0.0.8 (Apache-2.0, github.com/ccoreilly/vosk-browser)
+lib/fa.tar.gz: vosk-model-small-fa-0.42 (Apache-2.0, alphacephei.com/vosk/models), repacked as tar.gz without test/

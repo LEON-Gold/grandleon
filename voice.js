@@ -4,8 +4,10 @@
 // Simple things are filled right away on the phone (parse → auto.act): sleep, water, gym, work, steps, weight,
 // spending, study/meditation/deep work/fun minutes, mood. Everything is also handed to the coach: the notes go
 // inside «برو پیش مربی» (coach.js voiceNotes), so meals, people, ideas and feelings reach him too.
-// Speech: the browser's own recognition (fa-IR) when the phone has it; else a text box where the iPhone
-// keyboard's mic does the dictation.
+// Speech (owner 2026-12-09: Vosk): the iPhone's own recognition has no Persian, so the words are heard on the phone itself,
+// offline: Vosk (vosk-browser 0.0.8, Apache-2.0) runs Kaldi in a Web Worker with the small Persian model
+// (vosk-model-small-fa-0.42, Apache-2.0, ~53 MB in lib/fa.tar.gz). It is downloaded once, on the first tap, and kept in
+// the phone (IndexedDB); after that no internet and no key. If it can't run, the browser's own recognition, then a text box.
 
 const lat = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const ONES = { "یک": 1, "یه": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6, "شیش": 6, "هفت": 7, "هشت": 8, "نه": 9, "ده": 10, "یازده": 11, "دوازده": 12, "سیزده": 13, "چهارده": 14, "پانزده": 15, "پونزده": 15, "شانزده": 16, "شونزده": 16, "هفده": 17, "هیفده": 17, "هجده": 18, "هیجده": 18, "نوزده": 19,
@@ -81,6 +83,29 @@ export function parse(text, nowD = new Date()) {
   return { ops, said };
 }
 
+const MODEL = "lib/fa.tar.gz?v=1", VOSKJS = "lib/vosk.js?v=1";
+let modelP = null;
+const loadScript = src => new Promise((ok, bad) => { if (window.Vosk) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
+// Vosk keeps the unpacked model in IndexedDB («/vosk», keyed by the model's address) and marks it «extracted.ok»
+const ABS = () => new URL(MODEL, location.href).href;
+const haveModel = () => new Promise(ok => { try {
+  const r = indexedDB.open("/vosk"); r.onerror = () => ok(false);
+  r.onsuccess = () => { const d = r.result; if (!d.objectStoreNames.contains("FILE_DATA")) { d.close(); return ok(false); }
+    const g = d.transaction("FILE_DATA").objectStore("FILE_DATA").count("/vosk/" + ABS().replace(/[\W]/g, "_") + "/extracted.ok");
+    g.onsuccess = () => { d.close(); ok(g.result > 0); }; g.onerror = () => { d.close(); ok(false); }; };
+} catch { ok(false); } });
+// the first time: download it here to show how far it is (the worker then gets it from the browser's cache)
+async function prefetch(onPct) {
+  const res = await fetch(ABS()); if (!res.ok) throw new Error("model " + res.status); if (!res.body) return;
+  const n = +res.headers.get("content-length") || 53e6, rd = res.body.getReader(); let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; onPct(Math.min(99, Math.round(got * 100 / n))); }
+}
+const voskModel = onPct => modelP || (modelP = (async () => {
+  const [have] = await Promise.all([haveModel(), loadScript(VOSKJS)]);
+  if (!have) { try { navigator.storage.persist(); } catch {} await prefetch(onPct); onPct(100); }
+  return await window.Vosk.createModel(ABS());
+})().catch(e => { modelP = null; throw e; }));
+
 export function voiceModule(ctx) {
   const V = () => ctx.S.voice || (ctx.S.voice = { notes: [], who: "" });
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -108,7 +133,46 @@ export function voiceModule(ctx) {
     V().notes = V().notes.filter(n => n.id !== id); ctx.save(); ctx.render(); ctx.toast(x.undo ? "پاک شد و داده‌هایش برگشت" : "پاک شد");
   }
 
-  function listen() {
+  // Vosk: mic → AudioContext → recognizer in the worker; the words show while Leon talks; the second tap ends it
+  let ac = null, stream = null, node = null, krec = null, fin = "", loading = -1, ending = false;
+  const show = () => { const el = document.getElementById("vlive"); if (el) el.textContent = live || "…"; };
+  async function listen() {
+    if (listening) return stopV();
+    if (loading >= 0 || ending) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !navigator.mediaDevices || !window.WebAssembly || !window.Worker) return listenSR();
+    ac = new AC(); try { ac.resume(); } catch {} // made inside the tap, or the iPhone keeps it silent
+    let model;
+    loading = 0; ctx.render();
+    try { model = await voskModel(p => { loading = p; const el = document.getElementById("vlive"); if (el) el.textContent = p >= 100 ? "دارم آماده‌اش می‌کنم…" : "فقط بار اول: موتور صدای فارسی را می‌آورم… " + String(p).replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c]) + "٪"; }); }
+    catch { loading = -1; close(); ctx.render(); ctx.toast("موتور صدا نیامد؛ اینترنت را ببین و دوباره بزن"); return; }
+    loading = -1;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
+    catch { close(); ctx.render(); ctx.toast("برای حرف زدن، اجازه‌ی میکروفون لازم است"); return typeBox(); }
+    try { await ac.resume(); } catch {}
+    krec = new model.KaldiRecognizer(ac.sampleRate); fin = ""; live = "";
+    krec.on("result", m => { const t = ((m.result && m.result.text) || "").trim(); if (t) fin += t + " "; live = fin.trim(); show(); });
+    krec.on("partialresult", m => { live = (fin + ((m.result && m.result.partial) || "")).trim(); show(); });
+    const src = ac.createMediaStreamSource(stream); node = ac.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = e => { try { krec && krec.acceptWaveform(e.inputBuffer); } catch {} };
+    src.connect(node); node.connect(ac.destination); // a ScriptProcessor only runs when it is connected
+    listening = true; ctx.render();
+  }
+  function close() {
+    try { if (node) { node.onaudioprocess = null; node.disconnect(); } } catch {}
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try { if (ac) ac.close(); } catch {}
+    ac = stream = node = null;
+  }
+  async function stopV() {
+    const r = krec; listening = false; ending = true; close(); ctx.render();
+    if (r) { await new Promise(ok => { r.on("result", ok); setTimeout(ok, 3000); r.retrieveFinalResult(); }); try { r.remove(); } catch {} }
+    krec = null; ending = false;
+    const t = (fin.trim() || live.trim()); fin = ""; live = "";
+    if (t) hear(t); else { ctx.render(); ctx.toast("چیزی نشنیدم؛ دوباره بزن و بلندتر بگو"); }
+  }
+  // the browser's own recognition: only where Vosk can't run
+  function listenSR() {
     if (listening) { try { rec.stop(); } catch {} return; }
     if (!SR) return typeBox();
     rec = new SR(); rec.lang = "fa-IR"; rec.interimResults = true; rec.continuous = true; live = ""; let got = false;
@@ -127,9 +191,9 @@ export function voiceModule(ctx) {
   function card() {
     const t = ctx.today(), L = V().notes.filter(n => n.day === t).slice(-4).reverse();
     const br = ctx.brief(), eve = new Date().getHours() >= 20 && L.length;
-    return `<section class="card voicec">${br ? `<p class="vbrief"><small>مربی</small>${esc(br)}</p>` : ""}<button class="vmic${listening ? " on" : ""}" data-vk="mic" aria-label="${listening ? "تمام" : "حرف بزن"}"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <div class="vtx">${listening ? `<b>دارم گوش می‌دهم…</b><small id="vlive">${esc(live) || "حرف بزن؛ تمام شد دوباره بزن"}</small>` : `<b>بگو چه شد</b><small>هر چه انجام دادی یا داری انجام می‌دهی؛ خودش ثبت می‌کند و به مربی می‌دهد.</small>`}
-        ${SR && SRok ? `<button class="vtype" data-vk="type">نوشتن</button>` : ""}</div>
+    return `<section class="card voicec">${br ? `<p class="vbrief"><small>مربی</small>${esc(br)}</p>` : ""}<button class="vmic${listening ? " on" : ""}" data-vk="mic" aria-label="${listening ? "تمام" : "حرف بزن"}"${loading >= 0 || ending ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="vtx">${loading >= 0 ? `<b>یک لحظه…</b><small id="vlive">فقط بار اول: موتور صدای فارسی را می‌آورم…</small>` : ending ? `<b>دارم می‌نویسم…</b><small id="vlive">${esc(live) || "…"}</small>` : listening ? `<b>دارم گوش می‌دهم…</b><small id="vlive">${esc(live) || "حرف بزن؛ تمام شد دوباره بزن"}</small>` : `<b>بگو چه شد</b><small>هر چه انجام دادی یا داری انجام می‌دهی؛ خودش ثبت می‌کند و به مربی می‌دهد.</small>`}
+        ${listening || loading >= 0 || ending ? "" : `<button class="vtype" data-vk="type">نوشتن</button>`}</div>
       ${L.length ? `<ul class="vnotes">${L.map(n => `<li><time>${hhmm(n.ts)}</time><span>${esc(n.t)}${n.said.length ? `<em>✓ ${esc(n.said.join("، "))}</em>` : `<em class="c">برای مربی</em>`}</span><button data-vk="undo" data-id="${n.id}" aria-label="پاک کن">×</button></li>`).join("")}</ul>` : ""}
       ${eve ? `<button class="btn wide vcoach" data-vk="coach">امروز را به مربی بده ›</button>` : ""}</section>`;
   }
