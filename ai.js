@@ -35,10 +35,11 @@ async function once(model, prompt, ms, maxTokens, o = {}) {
 
 /** prompt → the answer's text. big: Opus first (60 s), then DeepSeek; otherwise DeepSeek, one retry. */
 //   system: extra system text (the app map, the ops), history: earlier [{role, content}], temperature (0 = same input, same answer)
-export async function askAi(prompt, { big = false, maxTokens = 4000, system, history, temperature } = {}) {
+//   ms: timeout per try; retry: false = one try only (a quick check); meta: → {text, model, fallback} (which model answered)
+export async function askAi(prompt, { big = false, maxTokens = 4000, system, history, temperature, ms, retry = true, meta = false } = {}) {
   if (!hasAi()) throw Object.assign(new Error("nokey"), { say: "کلید آروان در «تنظیمات» نیست." });
-  const tries = big ? [[MODELS.big, 60000], [MODELS.fast, 60000]] : [[MODELS.fast, 45000], [MODELS.fast, 45000]];
-  let err; for (const [m, ms] of tries) { try { return await once(m, prompt, ms, maxTokens, { system, history, temperature }); } catch (e) { err = e; if (e.final) break; } }
+  const tries = (big ? [[MODELS.big, ms || 60000], [MODELS.fast, ms || 60000]] : [[MODELS.fast, ms || 45000], [MODELS.fast, ms || 45000]]).slice(0, retry ? 2 : 1);
+  let err; for (const [m, t] of tries) { try { const text = await once(m, prompt, t, maxTokens, { system, history, temperature }); return meta ? { text, model: m, fallback: m !== tries[0][0] } : text; } catch (e) { err = e; if (e.final) break; } }
   throw err;
 }
 

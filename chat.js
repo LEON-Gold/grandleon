@@ -1,7 +1,7 @@
 // «هوش لئون» chat tab, generic: a thread (kept in the synced state, last 200), a box with mic and send, «امروز چه کردم» on
 // top with an undo chip on every action. The app gives: S (state holder), run(text, history) → {say, ask, done, ops},
 // mic {state(), toggle()}, save/render/toast. Undo diffs stay on this device only (localStorage), never in sync.
-import { diff, revert } from "./undo.js?v=66";
+import { diff, revert } from "./undo.js?v=67";
 
 const UK = "grandleon.undo", KEEP = 200, SEND = 20;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -29,10 +29,17 @@ export function chatModule(ctx) {
   }
   // a question about the focused part: answer only (no ops), with that part's data; the thread keeps the label
   async function askTopic(text) {
-    const { k, id } = focus, label = ctx.topics.label(k, id), hist = C().msgs.filter(m => m.fk === k && (m.fid || "") === (id || "")).slice(-6).map(m => ({ role: m.by === "me" ? "user" : "assistant", content: m.t }));
+    const { k, id } = focus, label = ctx.topics.label(k, id), hist = C().msgs.filter(m => m.fk === k && (m.fid || "") === (id || "")).slice(-20).map(m => ({ role: m.by === "me" ? "user" : "assistant", content: m.t }));
     C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000), fk: k, fid: id || "", f: label }); busy = true; draft = ""; ctx.save(); ctx.render(); down();
-    let t; try { t = await ctx.topics.ask(k, id, text, hist); } catch (e) { t = e.say || "هوش لئون الان جواب نداد؛ دوباره بپرس"; }
-    busy = false; C().msgs.push({ id: uid(), by: "ai", ts: Date.now(), t: String(t || "").slice(0, 2000), fk: k, fid: id || "", f: label }); C().msgs = C().msgs.slice(-KEEP); ctx.save(); ctx.render(); down();
+    // the answer: a string, or {t, done, ops, card, chip, note, risk} (therapist mode: help card, ops after «آره»)
+    const before = JSON.parse(JSON.stringify(ctx.S)); let r;
+    try { r = await ctx.topics.ask(k, id, text, hist); } catch (e) { r = e.say || "هوش لئون الان جواب نداد؛ دوباره بپرس"; }
+    if (typeof r !== "object" || !r) r = { t: String(r || "") };
+    busy = false;
+    const extra = { fk: k, fid: id || "", f: label, ...(r.card ? { card: r.card } : {}), ...(r.chip ? { chip: 1 } : {}), ...(r.note ? { note: r.note } : {}), ...(r.risk && r.risk !== "none" ? { risk: r.risk } : {}) };
+    if (r.done && r.done.length) { const mid = keep(before, { say: r.t, done: r.done, ops: r.ops }); Object.assign(C().msgs.find(m => m.id === mid), { t: String(r.t).slice(0, 2000) }, extra); }
+    else C().msgs.push({ id: uid(), by: "ai", ts: Date.now(), t: String(r.t || "").slice(0, 2000), ...extra });
+    C().msgs = C().msgs.slice(-KEEP); ctx.save(); ctx.render(); down();
   }
   function setFocus(k, id) { focus = k ? { k, id: id || "*" } : null; picking = ""; }
   async function send(text) {
@@ -76,7 +83,7 @@ export function chatModule(ctx) {
   }
   function page() {
     const M = C().msgs, mic = ctx.mic.state();
-    const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}">${m.f ? `<small class="chf">${esc(m.f)}</small>` : ""}<p>${esc(m.t)}</p>${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
+    const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}">${m.card && ctx.topics && ctx.topics.card ? `<div class="chcard" role="alert">${ctx.topics.card(m.card)}</div>` : ""}${m.f ? `<small class="chf">${esc(m.f)}</small>` : ""}<p>${esc(m.t)}</p>${m.note ? `<small class="chnote">${esc(m.note)}</small>` : ""}${m.chip && !m.card && ctx.topics && ctx.topics.card ? `<details class="chhelp"><summary>شماره‌های کمک</summary>${ctx.topics.card("help")}</details>` : ""}${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
       : `<div class="chempty"><b>هر چه می‌خواهی بگو</b><p>«فردا ساعت ۵ دندان‌پزشکی»، «پنجاه تومن بنزین زدم»، «هدف وزنم را دو ماهه کن»؛ خودم در جای درستش می‌گذارم.${ctx.attach ? "<br>آزمایش InBody یا برنامه‌ی رژیم و ورزش را هم با 📎 بفرست." : ""}</p></div>`;
     return `<h1 class="ptitle">مربی</h1>${todayCard()}<section class="card chbox"><div class="chlog" id="chlog">${log}${busy ? `<div class="cm ai wait"><p><i></i><i></i><i></i></p></div>` : ""}</div>
       ${mic.on ? `<div class="chlive" id="vlive">${esc(mic.live) || mic.label}</div>` : ""}
