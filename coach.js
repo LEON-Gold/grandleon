@@ -2,9 +2,12 @@
 // «برو پیش مربی» copies one self-contained message (the coach's instructions + today's data + the verifiable candidates)
 // and opens Claude; the owner pastes it, Claude answers with a short Persian message and a ```json block; «وارد کن»
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
-import { dimScore } from "./score.js?v=59";
-import { forCoach as metricsForCoach } from "./metrics.js?v=59";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=59";
+// v60 (owner via LEON CODER 2026-12-13): with an Arvan key in «تنظیمات» (ai.js) the same message goes straight to the API:
+// one tap → «در حال فکر…» → the same parse/apply → «برگردان» undoes it. No key → the copy-paste way above, unchanged.
+import { dimScore } from "./score.js?v=60";
+import { forCoach as metricsForCoach } from "./metrics.js?v=60";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=60";
+import { hasAi, askAi, thinking } from "./ai.js?v=60";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -86,10 +89,7 @@ export function coachModule(ctx) {
     const mode = new Date().getHours() >= 17 ? "evening" : "morning";
     if (mode === "morning") { S().coachDay = today(); planFor = today(); ctx.save(); } else planFor = null;
     const text = RULES + "\n\n" + (mode === "evening" ? "الان شب است: روزم را مرور کن." : "الان صبح است: مأموریت‌های امروزم را بده.") + "\n\nداده‌های من:\n" + JSON.stringify(data(mode));
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
-    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
-    ctx.toast("کپی شد؛ در Claude فقط paste کن");
-    setTimeout(open, 400);
+    return send(text, { label: mode === "evening" ? "مربی روزت را مرور می‌کند…" : "مربی مأموریت‌های امروز را می‌چیند…", copied: "کپی شد؛ در Claude فقط paste کن" });
   }
   // «برنامه‌ی فردا» with the coach: the planner's draft goes along; the answer's «plan» sets the times
   async function goPlan(P) {
@@ -99,9 +99,7 @@ export function coachModule(ctx) {
     const draft = P ? { date: d, wake: P.wake, bed: P.bed, items: P.items.map(x => ({ t: x.t, time: String(Math.floor(x.at / 60)).padStart(2, "0") + ":" + String(x.at % 60).padStart(2, "0"), minutes: x.dur, fixed: !!x.fixed, kind: x.src === "r" ? "روتین" : x.src === "g" ? "قدم هدف" : x.sys ? "سیستم" : "کار" })), notPlaced: P.miss.map(x => x.t) } : null;
     const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify({ ...base, draft, routineThatDay: ctx.routine.stepsOn(d).map(x => ({ t: x.t, time: x.time })) });
     planFor = d;
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
-    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
-    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+    return send(text, { big: true, label: "مربی برنامه را می‌چیند…" });
   }
   // «اهداف» by the coach (owner 2026-12-05: «بخش هدف رو هم مربی باید پر کنه؛ اهداف باید ساده و مشخص باشن و برای هر بخش مدت زمان هم
   // تعیین کرده باشه»): one simple, measurable goal per dimension, each with its length in days and 3–5 steps with their own length
@@ -121,9 +119,7 @@ export function coachModule(ctx) {
 - عدد یا چیزی از خودت نساز؛ اگر داده‌ی یک بخش کم است، هدف را کوچک و شروعی بگذار.
 شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","goals":[{"t":"","dim":"body|mind|psyche|work|money|people|meaning|life","why":"","days":60,"same":"","steps":[{"t":"","days":14,"check":{"m":"workouts","op":">=","v":12}}]}]}`;
     const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
-    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
-    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+    return send(text, { big: true, label: "مربی هدف‌ها را می‌چیند…" });
   }
   // «چشم‌انداز مربی»: the coach reads the pace and says when each goal will be done and what to change
   async function goVision() {
@@ -133,9 +129,7 @@ export function coachModule(ctx) {
 - عدد یا چیزی از خودت نساز؛ اگر داده کم است بگو چه چیزی را ثبت کنم.
 شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","outlook":"چند خط کوتاه: هر هدف و تاریخ پیش‌بینی‌اش، و کارهای پیش رو"}`;
     const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
-    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
-    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
-    ctx.toast("کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور"); setTimeout(open, 400);
+    return send(text, { big: true, label: "مربی چشم‌انداز را می‌سنجد…" });
   }
   function applyGoals(L) {
     const s = S(), t = today(); let n = 0;
@@ -151,6 +145,34 @@ export function coachModule(ctx) {
   }
   let planFor = null;
   const open = () => { location.href = "https://claude.ai/new"; };
+  // the old way: copy the message, open Claude, the answer comes back with «وارد کن»
+  async function copyFlow(text, msg = "کپی شد؛ در Claude paste کن و جوابش را با «وارد کن» بیاور") {
+    let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { ctx.sheet(`<h3>این متن را کپی کن</h3><textarea rows="10" readonly>${text.replace(/</g, "&lt;")}</textarea>`, () => { open(); }); return; }
+    ctx.toast(msg); setTimeout(open, 400);
+  }
+  // the new way: straight to Arvan (ai.js), then the same parse/apply, with «برگردان»
+  let busy = false;
+  async function send(text, { big = false, label, copied } = {}) {
+    if (!hasAi()) return copyFlow(text, copied);
+    if (busy) { ctx.toast("مربی هنوز دارد فکر می‌کند…"); return; }
+    busy = true; const off = thinking(label); let reply;
+    try { reply = await askAi(text, { big }); } catch (e) { off(); busy = false; ctx.toast(e.say || "مربی جواب نداد؛ دوباره بزن"); return; }
+    off(); busy = false;
+    const o = parse(reply); if (!o) { ctx.toast("جواب مربی خوانده نشد؛ یک بار دیگر بزن"); return; }
+    const before = JSON.stringify(S()); apply(o); if (ctx.undoable) ctx.undoable(before, "کار مربی برگشت");
+    return o;
+  }
+  // a «بگو» note → one short friendly line back at once (fast model); kept on the note
+  async function quick(id, said) {
+    if (!hasAi()) return;
+    const s = S(), who = ctx.voice ? ctx.voice.who() : "", y = ctx.sys.state();
+    const ask = `این بار شکل جواب فرق دارد: الان این را با صدا گفتم: «${said}». فقط یک جمله‌ی کوتاه (حداکثر ۲۰ کلمه)، گرم و دوستانه و رک به فارسی جواب بده، مثل یک دوست نزدیک. json ننویس. چیزی از خودت نساز.`;
+    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify({ today: faFull(today()) + "، " + weekday(today()), whoAmI: who, focus: y.focus || "", brief: y.briefDay === today() ? y.brief || "" : "", voiceNotes: ctx.voice ? ctx.voice.forCoach() : [] });
+    let r; try { r = (await askAi(text, { maxTokens: 300 })).replace(/```[\s\S]*?```/g, "").replace(/\s+/g, " ").trim(); } catch { return; }
+    if (!r) return; const n = ((s.voice || {}).notes || []).find(x => x.id === id); if (n) { n.reply = r.slice(0, 300); ctx.save(); ctx.render(); }
+    if (ctx.say) ctx.say(r); return r;
+  }
 
   // read Claude's answer: the ```json block (or the first {...} in the text)
   function parse(txt) {
@@ -184,5 +206,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, goPlan, goGoals, goVision, paste, parse, apply };
+  return { go, goPlan, goGoals, goVision, paste, parse, apply, quick, send };
 }

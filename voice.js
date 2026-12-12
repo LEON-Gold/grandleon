@@ -170,6 +170,7 @@ export function voiceModule(ctx) {
     V().notes = L.slice(-200);
     ctx.save(); ctx.render();
     ctx.toast(said.length ? "ثبت شد: " + said.join("، ") : "یادداشت شد؛ مربی می‌خواندش");
+    if (ctx.coachReply) ctx.coachReply(L[L.length - 1].id, text); // with an Arvan key: one short line back at once
   }
   function undo(id) {
     const x = V().notes.find(n => n.id === id); if (!x) return;
@@ -243,7 +244,7 @@ export function voiceModule(ctx) {
     return `<section class="card voicec">${br ? `<p class="vbrief"><small>مربی</small>${esc(br)}</p>` : ""}<button class="vmic${listening ? " on" : ""}" data-vk="mic" aria-label="${listening ? "تمام" : "حرف بزن"}"${loading >= 0 || ending ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div class="vtx">${loading >= 0 ? `<b>یک لحظه…</b><small id="vlive">فقط بار اول: موتور صدای فارسی را می‌آورم…</small>` : ending ? `<b>دارم می‌نویسم…</b><small id="vlive">${esc(live) || "…"}</small>` : listening ? `<b>دارم گوش می‌دهم…</b><small id="vlive">${esc(live) || "حرف بزن؛ تمام شد دوباره بزن"}</small>` : `<b>بگو چه شد</b><small>هر چه انجام دادی یا داری انجام می‌دهی؛ خودش ثبت می‌کند و به مربی می‌دهد.</small>`}
         ${listening || loading >= 0 || ending ? "" : `<button class="vtype" data-vk="type">نوشتن</button>`}</div>
-      ${L.length ? `<ul class="vnotes">${L.map(n => `<li><time>${hhmm(n.ts)}</time><span>${esc(n.t)}${n.said.length ? `<em>✓ ${esc(n.said.join("، "))}</em>` : `<em class="c">برای مربی</em>`}</span><button data-vk="undo" data-id="${n.id}" aria-label="پاک کن">×</button></li>`).join("")}</ul>` : ""}
+      ${L.length ? `<ul class="vnotes">${L.map(n => `<li><time>${hhmm(n.ts)}</time><span>${esc(n.t)}${n.said.length ? `<em>✓ ${esc(n.said.join("، "))}</em>` : `<em class="c">برای مربی</em>`}${n.reply ? `<em class="r">مربی: ${esc(n.reply)}</em>` : ""}</span><button data-vk="undo" data-id="${n.id}" aria-label="پاک کن">×</button></li>`).join("")}</ul>` : ""}
       ${eve ? `<button class="btn wide vcoach" data-vk="coach">امروز را به مربی بده ›</button>` : ""}</section>`;
   }
   // «تقویم»: the same mic, for what is planned; without a day it goes on the day being looked at
