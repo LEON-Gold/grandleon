@@ -4,30 +4,31 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=63";
-import { partsModule, PARTS } from "./parts.js?v=63";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=63";
-import { systemModule, TARGET } from "./system.js?v=63";
-import { coachModule } from "./coach.js?v=63";
-import { visionModule } from "./vision.js?v=63";
-import { syncModule } from "./sync.js?v=63";
-import { assessModule } from "./assess.js?v=63";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=63";
-import { pushModule } from "./push.js?v=63";
-import { overviewModule } from "./overview.js?v=63";
-import { routineModule } from "./routine.js?v=63";
-import { inbodyModule } from "./inbody.js?v=63";
-import { calendarModule } from "./calendar.js?v=63";
-import { autoGoals, checkLine } from "./autogoal.js?v=63";
-import { plannerModule } from "./planner.js?v=63";
-import { lockModule } from "./lock.js?v=63";
-import { autoModule } from "./auto.js?v=63";
-import { voiceModule } from "./voice.js?v=63";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=63";
-import { agentModule } from "./agent.js?v=63";
-import { chatModule } from "./chat.js?v=63";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=63";
-import { glassModule } from "./glass.js?v=63";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=64";
+import { partsModule, PARTS } from "./parts.js?v=64";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=64";
+import { systemModule, TARGET } from "./system.js?v=64";
+import { coachModule } from "./coach.js?v=64";
+import { visionModule } from "./vision.js?v=64";
+import { syncModule } from "./sync.js?v=64";
+import { assessModule } from "./assess.js?v=64";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=64";
+import { pushModule } from "./push.js?v=64";
+import { overviewModule } from "./overview.js?v=64";
+import { routineModule } from "./routine.js?v=64";
+import { inbodyModule } from "./inbody.js?v=64";
+import { calendarModule } from "./calendar.js?v=64";
+import { autoGoals, checkLine } from "./autogoal.js?v=64";
+import { plannerModule } from "./planner.js?v=64";
+import { lockModule } from "./lock.js?v=64";
+import { autoModule } from "./auto.js?v=64";
+import { voiceModule } from "./voice.js?v=64";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=64";
+import { agentModule } from "./agent.js?v=64";
+import { chatModule } from "./chat.js?v=64";
+import { filesModule } from "./files.js?v=64";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=64";
+import { glassModule } from "./glass.js?v=64";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -312,6 +313,7 @@ const body = bodyModule({
   get S() { return S; }, save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), closeSheet: () => { $("#sheet").hidden = true; },
   go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); top(); },
+  aiOn: () => hasAi(), aiFile: (f, kind) => { if (!hasAi()) return false; const off = thinking("هوش لئون فایل را می‌خواند…"); chat.file(f, kind).finally(off); return true; },
 });
 // the parts of every dimension (parts.js)
 const parts = partsModule({
@@ -385,7 +387,9 @@ const voice = voiceModule({ get S() { return S; }, get auto() { return auto; }, 
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), brief: () => { const y = sys.state(); return y.briefDay === today() && y.brief ? y.brief : ""; }, coachGo: () => coach.go(), calOpen: d => cal.open(d), faDay: d => faDay(d), coachReply: (id, t) => coach.quick(id, t), agent: (t, calDay) => hasAi() ? (calDay === "chat" ? chat.send(t) : tell(t, calDay), true) : false });
 // «مربی» tab (chat.js): the thread with «هوش لئون», same ops layer, an undo chip on every action
 const chat = chatModule({ get S() { return S; }, run: (t, history) => agent.run(t, { history }), mic: { state: () => voice.state(), toggle: () => voice.chatMic() },
-  save: () => save(), render: () => render(), toast: t => toast(t) });
+  save: () => save(), render: () => render(), toast: t => toast(t),
+  attach: (f, hint) => files.read(f, hint), told: r => { if (tab === "coach") return; say(r.ask || r.say); if (r.done && r.done.length) undoable(() => chat.undo(r.id), "برگشت"); } });
+const files = filesModule({ get S() { return S; }, get inbody() { return inbody; }, save: () => save() });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),

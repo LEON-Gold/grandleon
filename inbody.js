@@ -4,7 +4,7 @@
 // The page shows the latest test against its ranges, the change since the one before, the targets and the history.
 // Saving a test also writes its weight into «وزن» for that day. Data: S.body.scans = [scan] (synced like the rest).
 // A test can also arrive as a link (#inbody=<base64url JSON>): the hash never reaches a server; it is read once and removed.
-import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=63";
+import { today, faDay, faFull, jPicker, readJ } from "./jdate.js?v=64";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = (n, d = 1) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d });
@@ -157,5 +157,12 @@ export function inbodyModule(ctx) {
     const o = { date: faFull(s.day) }; for (const [k, n, u] of F) if (s[k] != null) o[n] = s[k] + (u ? " " + u : "") + (range(s, k) ? ` (نرمال ${range(s, k).join("–")})` : "");
     if (s.tg) o["هدف"] = s.tg; const p = prev(); if (p) o["آزمایش قبلی"] = { date: faFull(p.day), وزن: p.weight, عضله: p.smm, درصد_چربی: p.pbf }; return o; };
 
-  return { card, page, click, importHash, forCoach, last };
+  // a test read from a file by «هوش لئون» (files.js): same store and the same weight write as the form; one per day+time
+  function add(scan) {
+    if (L().some(o => o.day === scan.day && (o.time || "") === (scan.time || ""))) return null;
+    const y = { ...scan, id: uid() }; const h = y.h || (L().find(s => s.h) || {}).h || (S().body.profile || {}).height;
+    if (y.bmi == null && y.weight && h) y.bmi = Math.round(y.weight / (h / 100) ** 2 * 10) / 10;
+    L().push(y); toWeight(y); return y;
+  }
+  return { card, page, click, importHash, forCoach, last, add };
 }

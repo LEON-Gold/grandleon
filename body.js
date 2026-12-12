@@ -5,7 +5,7 @@
 //  خواب: target bed and wake times, each night logged (bed, wake, how it felt), an alarm on the phone through a Shortcut
 //        (iPhone) or the clock app (Android), and the bedtime as a daily event in the phone's calendar (.ics).
 // Data: S.body = { diet: {plans, days}, workout: {plans, days}, sleep: {bed, wake, nights} } (see blank()).
-import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=63";
+import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=64";
 
 export const blank = () => ({ diet: { plans: [], days: {} }, workout: { plans: [], days: {} }, sleep: { bed: "23:30", wake: "07:00", nights: {} } });
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -15,7 +15,7 @@ const en = s => String(s).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexO
 const norm = s => String(s).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/‏|‎/g, "").replace(/[ \t]+/g, " ").trim();
 
 // ---------------- reading a PDF ----------------
-async function pdfjs() {
+export async function pdfjs() {
   if (!window.pdfjsLib) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lib/pdf.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   window.pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.js";
   return window.pdfjsLib;
@@ -123,7 +123,7 @@ export function bodyModule(ctx) {
       ${p ? `<h2>۳۰ روز اخیر</h2><section class="card">${month(kind)}</section>` : ""}
       <h2>برنامه‌ها</h2>
       <div class="plist">${all.map(x => `<div class="prow${x === p ? " on" : ""}"><span><b>${esc(x.title)}</b><small>${faFull(x.start)}${x.end ? " تا " + faFull(x.end) : ""} · ${fa(count(x))} قلم</small></span><button class="btn ghost sm" data-edit="${kind}" data-id="${x.id}">ویرایش</button></div>`).join("")}</div>
-      <label class="add file">+ برنامه‌ی تازه از PDF<input type="file" accept="application/pdf,.pdf" data-pdf="${kind}" hidden></label>
+      <label class="add file">+ برنامه‌ی تازه از PDF${ctx.aiFile && ctx.aiOn && ctx.aiOn() ? " یا عکس" : ""}<input type="file" accept="${ctx.aiOn && ctx.aiOn() ? "application/pdf,.pdf,image/*" : "application/pdf,.pdf"}" data-pdf="${kind}" hidden></label>
       <button class="add" data-new="${kind}">+ برنامه‌ی تازه با نوشتن یا چسباندن متن</button>`;
   }
   const progress = p => { const all = Math.max(1, daysBetween(p.start, p.end)), gone = Math.min(all, Math.max(0, daysBetween(p.start, today()))); return `<div class="bar"><i style="width:${gone / all * 100}%"></i></div><div class="lv"><span>روز ${fa(gone + 1)} از ${fa(all + 1)}</span><span>${fa(Math.max(0, all - gone))} روز مانده</span></div>`; };
@@ -228,6 +228,7 @@ export function bodyModule(ctx) {
     const t = e.target;
     if (t.dataset.sl) { B().sleep[t.dataset.sl] = t.value; ctx.save(); ctx.render(); return true; }
     if (t.dataset.pdf && t.files[0]) {
+      if (ctx.aiFile) { const f = t.files[0]; t.value = ""; if (ctx.aiFile(f, t.dataset.pdf)) return true; } // with a key «هوش لئون» reads and places it (files.js); else the draft below
       ctx.toast("در حال خواندن PDF…");
       try { const txt = await pdfText(t.files[0]); t.value = "";
         if (txt.replace(/\s/g, "").length < 20) { ctx.toast("این PDF متن ندارد (عکس است)؛ متنش را بنویس یا بچسبان"); editor(t.dataset.pdf, null, ""); return true; }

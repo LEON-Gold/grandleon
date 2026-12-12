@@ -1,7 +1,7 @@
 // «هوش لئون» chat tab, generic: a thread (kept in the synced state, last 200), a box with mic and send, «امروز چه کردم» on
 // top with an undo chip on every action. The app gives: S (state holder), run(text, history) → {say, ask, done, ops},
 // mic {state(), toggle()}, save/render/toast. Undo diffs stay on this device only (localStorage), never in sync.
-import { diff, revert } from "./undo.js?v=63";
+import { diff, revert } from "./undo.js?v=64";
 
 const UK = "grandleon.undo", KEEP = 200, SEND = 20;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -36,6 +36,14 @@ export function chatModule(ctx) {
     catch (e) { r = { say: e.say || "هوش لئون الان جواب نداد؛ دوباره بفرست", done: [], ops: [] }; }
     busy = false; keep(before, r); ctx.save(); ctx.render(); down();
   }
+  // a file (PDF / photo): the app reads it (ctx.attach) and places it; same thread, same undo
+  async function file(f, hint) {
+    if (!f || busy || !ctx.attach) return;
+    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: "📎 " + String(f.name || "فایل").slice(0, 120) }); busy = true; ctx.save(); ctx.render(); down();
+    const before = JSON.parse(JSON.stringify(ctx.S)); let r;
+    try { r = await ctx.attach(f, hint); } catch (e) { r = { say: e.say || "فایل خوانده نشد؛ دوباره بفرست", done: [], ops: [] }; }
+    busy = false; r.id = keep(before, r); ctx.save(); ctx.render(); down(); if (ctx.told) ctx.told(r); return r;
+  }
   function undo(id) {
     const u = loadU(), d = u[id], m = C().msgs.find(x => x.id === id); if (!d || !m) return;
     const r = revert(ctx.S, d); delete u[id]; saveU(u); m.undone = 1;
@@ -53,10 +61,10 @@ export function chatModule(ctx) {
   function page() {
     const M = C().msgs, mic = ctx.mic.state();
     const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}"><p>${esc(m.t)}</p>${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
-      : `<div class="chempty"><b>هر چه می‌خواهی بگو</b><p>«فردا ساعت ۵ دندان‌پزشکی»، «پنجاه تومن بنزین زدم»، «هدف وزنم را دو ماهه کن»؛ خودم در جای درستش می‌گذارم.</p></div>`;
+      : `<div class="chempty"><b>هر چه می‌خواهی بگو</b><p>«فردا ساعت ۵ دندان‌پزشکی»، «پنجاه تومن بنزین زدم»، «هدف وزنم را دو ماهه کن»؛ خودم در جای درستش می‌گذارم.${ctx.attach ? "<br>آزمایش InBody یا برنامه‌ی رژیم و ورزش را هم با 📎 بفرست." : ""}</p></div>`;
     return `<h1 class="ptitle">مربی</h1>${todayCard()}<section class="card chbox"><div class="chlog" id="chlog">${log}${busy ? `<div class="cm ai wait"><p><i></i><i></i><i></i></p></div>` : ""}</div>
       ${mic.on ? `<div class="chlive" id="vlive">${esc(mic.live) || mic.label}</div>` : ""}
-      <form class="chin" data-ch="form"><button type="button" class="chmic${mic.on ? " on" : ""}" data-ch="mic" aria-label="${mic.on ? "تمام" : "حرف بزن"}"${mic.wait ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <form class="chin" data-ch="form">${ctx.attach ? `<label class="chatt" aria-label="فایل یا عکس"><input type="file" accept="application/pdf,.pdf,image/*" data-ch="file" hidden${busy ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></label>` : ""}<button type="button" class="chmic${mic.on ? " on" : ""}" data-ch="mic" aria-label="${mic.on ? "تمام" : "حرف بزن"}"${mic.wait ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <textarea name="t" rows="1" dir="auto" placeholder="بنویس یا بگو…" enterkeyhint="send">${esc(draft)}</textarea>
         <button class="chsend" aria-label="بفرست"${busy ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></svg></button></form></section>`;
   }
@@ -64,11 +72,12 @@ export function chatModule(ctx) {
   function bind() {
     document.addEventListener("click", e => { const b = e.target.closest("[data-ch]"); if (!b || b.tagName === "FORM") return;
       if (b.dataset.ch === "undo") undo(b.dataset.id); else if (b.dataset.ch === "mic") { keepDraft(); ctx.mic.toggle(); } });
+    document.addEventListener("change", e => { if (e.target.matches("input[data-ch=file]") && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; file(f); } });
     document.addEventListener("submit", e => { const f = e.target.closest("form[data-ch=form]"); if (!f) return; e.preventDefault(); send(f.t.value); });
     document.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && e.target.matches("form[data-ch=form] textarea") && !e.isComposing) { e.preventDefault(); send(e.target.value); } });
     document.addEventListener("input", e => { if (e.target.matches("form[data-ch=form] textarea")) { draft = e.target.value; e.target.style.height = "auto"; e.target.style.height = Math.min(140, e.target.scrollHeight) + "px"; } });
   }
   const keepDraft = () => { const a = document.querySelector("form[data-ch=form] textarea"); if (a) draft = a.value; };
   bind();
-  return { page, send, keep, undo, todayCard, down, get busy() { return busy; } };
+  return { page, send, file, keep, undo, todayCard, down, get busy() { return busy; } };
 }

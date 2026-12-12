@@ -38,6 +38,8 @@ body.ai [data-coach="paste"] { display: none; } /* with a key the AI applies the
 .chday .more { color: var(--mute); font-size: 12px; margin-top: 8px; }
 .chin textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 140px; resize: none; padding: 10px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; }
 .chin textarea:focus { outline: none; border-color: var(--champagne-500); }
+.chatt { flex: none; width: 40px; height: 44px; display: grid; place-items: center; cursor: pointer; color: var(--mute); }
+.chatt svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .chmic, .chsend { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; border: 1px solid var(--line); background: var(--card2); color: var(--champagne-400); }
 .chsend { background: var(--champagne-500); color: var(--ink); border-color: transparent; }
 .chmic.on { background: var(--champagne-500); color: var(--ink); animation: chpulse 1.4s infinite; }
