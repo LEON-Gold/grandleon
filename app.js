@@ -25,6 +25,7 @@ import { autoModule } from "./auto.js?v=60";
 import { voiceModule } from "./voice.js?v=60";
 import { hasAi, setAiKey, askAi, MODELS } from "./ai.js?v=60";
 import { enter, pullToRefresh, fitViewport } from "./fx.js?v=60";
+import { glassModule } from "./glass.js?v=62";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -177,7 +178,7 @@ function dimPage(k) {
   return `<button class="back" data-act="back">→ همه‌ی بُعدها</button>
   <section class="card dhead" style="--c:${cv(k)}"><div class="top"><div><div class="name">${name}</div><div class="hi">${about}</div></div><div class="big num">${F ? fa(F) : "–"}<small>/۱۰</small></div></div>
     <div class="chips"><span class="chip">بخش‌های دارای داده <b>${fa(sc.cover)} از ${fa(sc.n)}</b></span>${F && F0 && F !== F0 ? `<span class="chip">از شروع <b>${(F - F0 >= 0 ? "+" : "−") + fa(Math.abs(Math.round((F - F0) * 10) / 10))}</b></span>` : ""}</div></section>
-  ${breakdown(k, sc)}
+  ${glass.dim(k)}${breakdown(k, sc)}
 
   ${k === "body" ? routine.card() + inbody.card() + body.cards() : ""}<div class="subs">${parts.cards(k)}</div>
 
@@ -260,7 +261,7 @@ function goals(all) {
 // «پیشرفت» (the «آمار» tab): where you stand: level, the eight dimensions (each opens its parts), the life score and the history
 function progressPage() {
   const L = S.log.slice(0, 14);
-  return `<h1 class="ptitle">پیشرفت</h1><p class="psub">سطح، هشت بُعد زندگی و روند. هر بُعد را بزن تا بخش‌هایش (رژیم، ورزش، پول، کتاب…) باز شود.</p>${hero()}${dims()}${ov.progress()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}
+  return `<h1 class="ptitle">پیشرفت</h1><p class="psub">سطح، هشت بُعد زندگی و روند. هر بُعد را بزن تا بخش‌هایش (رژیم، ورزش، پول، کتاب…) باز شود.</p>${hero()}${glass.progress()}${dims()}${ov.progress()}${sys.best(DIMS, cv)}${assess.cur() ? `<section class="card"><div class="lv"><span>آخرین ارزیابی: ${faFullJ(assess.cur().day)}</span></div><div class="two"><button class="add" data-act="assessres">نتیجه</button><button class="add" data-act="assess">ارزیابی دوباره</button></div></section>` : `<button class="btn wide" data-act="assess">شروع ارزیابی</button>`}
   <h2>دو هفته‌ی اخیر</h2><section class="card">${L.length ? L.map(d => `<div class="lv" style="margin:4px 0"><span class="num">${faDay(d.day)}</span><span class="num">${fa(d.done)}/${fa(d.of)}</span></div>`).join("") : `<div class="empty">از فردا اینجا روزهایت را می‌بینی.</div>`}</section>
   `;
 }
@@ -379,6 +380,8 @@ const ov = overviewModule({
   save: () => save(), render: () => render(), gain: (x, k) => gain(x, k), act: k => act(k), agenda: d => planner.agenda(d), plan: d => planner.sheetFor(d),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
+// the glass dashboard skin (glass.js): home, «پیشرفت» and the dimension pages
+const glass = glassModule({ get S() { return S; }, get sys() { return sys; }, ov, fa, esc, cv, DIMS, need, rank: rankOf, render: () => render() });
 
 // phone reminders through the Leon server (push.js)
 const push = pushModule({ get S() { return S; }, get sys() { return sys; }, agenda: d => planner.agenda(d), save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
@@ -418,7 +421,7 @@ function render() {
   { const w = PARTS.body.find(p => p.id === "body.water"); if (w) w.target = (S.body && S.body.waterGoal) || 8; } // the water goal from «روتین من»
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
-  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + homeTop(ov.page()) : tab === "today" ? `<h1 class="ptitle">کارهای امروز</h1><p class="psub">مأموریت‌های سیستم و کارهای خودت؛ تیک بزن تا امتیاز بگیری.</p>` + sys.panel(DIMS, cv) + quests()
+  $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + homeTop(glass.home(ov.page())) : tab === "today" ? `<h1 class="ptitle">کارهای امروز</h1><p class="psub">مأموریت‌های سیستم و کارهای خودت؛ تیک بزن تا امتیاز بگیری.</p>` + sys.panel(DIMS, cv) + quests()
     : tab === "dims" ? (dim ? (sub ? (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? vision.card() + goals(true) : tab === "cal" ? voice.calCard(cal.day()) + cal.page() : me();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
