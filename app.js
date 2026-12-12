@@ -4,28 +4,28 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=61";
-import { partsModule, PARTS } from "./parts.js?v=61";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=61";
-import { systemModule, TARGET } from "./system.js?v=61";
-import { coachModule } from "./coach.js?v=61";
-import { visionModule } from "./vision.js?v=61";
-import { syncModule } from "./sync.js?v=61";
-import { assessModule } from "./assess.js?v=61";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=61";
-import { pushModule } from "./push.js?v=61";
-import { overviewModule } from "./overview.js?v=61";
-import { routineModule } from "./routine.js?v=61";
-import { inbodyModule } from "./inbody.js?v=61";
-import { calendarModule } from "./calendar.js?v=61";
-import { autoGoals, checkLine } from "./autogoal.js?v=61";
-import { plannerModule } from "./planner.js?v=61";
-import { lockModule } from "./lock.js?v=61";
-import { autoModule } from "./auto.js?v=61";
-import { voiceModule } from "./voice.js?v=61";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=61";
-import { agentModule } from "./agent.js?v=61";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=61";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=62";
+import { partsModule, PARTS } from "./parts.js?v=62";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=62";
+import { systemModule, TARGET } from "./system.js?v=62";
+import { coachModule } from "./coach.js?v=62";
+import { visionModule } from "./vision.js?v=62";
+import { syncModule } from "./sync.js?v=62";
+import { assessModule } from "./assess.js?v=62";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=62";
+import { pushModule } from "./push.js?v=62";
+import { overviewModule } from "./overview.js?v=62";
+import { routineModule } from "./routine.js?v=62";
+import { inbodyModule } from "./inbody.js?v=62";
+import { calendarModule } from "./calendar.js?v=62";
+import { autoGoals, checkLine } from "./autogoal.js?v=62";
+import { plannerModule } from "./planner.js?v=62";
+import { lockModule } from "./lock.js?v=62";
+import { autoModule } from "./auto.js?v=62";
+import { voiceModule } from "./voice.js?v=62";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=62";
+import { agentModule } from "./agent.js?v=62";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=62";
 import { glassModule } from "./glass.js?v=62";
 fitViewport();
 
