@@ -15,11 +15,12 @@ export const aiKey = () => (localStorage.getItem(K) || "").trim();
 export const hasAi = () => /^[^\s]{16,}$/.test(aiKey()) && !/^https?:/i.test(aiKey());
 export function setAiKey(v) { v = String(v || "").trim(); if (v) localStorage.setItem(K, v); else localStorage.removeItem(K); }
 
-async function once(model, prompt, ms, maxTokens) {
+async function once(model, prompt, ms, maxTokens, o = {}) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   try {
     const r = await fetch(URL, { method: "POST", signal: ac.signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey() },
-      body: JSON.stringify({ model, max_tokens: maxTokens, ...(EXTRA[model] || {}), messages: [{ role: "system", content: SYS }, { role: "user", content: prompt }] }) });
+      body: JSON.stringify({ model, max_tokens: maxTokens, ...(EXTRA[model] || {}), ...(o.temperature != null ? { temperature: o.temperature } : {}),
+        messages: [{ role: "system", content: o.system ? SYS + "\n\n" + o.system : SYS }, ...(o.history || []), { role: "user", content: prompt }] }) });
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error("key"), { say: "کلید آروان کار نمی‌کند؛ در «تنظیمات» عوضش کن.", final: true });
     if (!r.ok) throw Object.assign(new Error("http " + r.status), { say: r.status === 429 ? "آروان شلوغ است؛ کمی بعد دوباره بزن." : "آروان جواب درست نداد؛ دوباره بزن." });
     const j = await r.json(), text = j.choices?.[0]?.message?.content || "";
@@ -33,10 +34,11 @@ async function once(model, prompt, ms, maxTokens) {
 }
 
 /** prompt → the answer's text. big: Opus first (60 s), then DeepSeek; otherwise DeepSeek, one retry. */
-export async function askAi(prompt, { big = false, maxTokens = 4000 } = {}) {
+//   system: extra system text (the app map, the ops), history: earlier [{role, content}], temperature (0 = same input, same answer)
+export async function askAi(prompt, { big = false, maxTokens = 4000, system, history, temperature } = {}) {
   if (!hasAi()) throw Object.assign(new Error("nokey"), { say: "کلید آروان در «تنظیمات» نیست." });
   const tries = big ? [[MODELS.big, 60000], [MODELS.fast, 60000]] : [[MODELS.fast, 45000], [MODELS.fast, 45000]];
-  let err; for (const [m, ms] of tries) { try { return await once(m, prompt, ms, maxTokens); } catch (e) { err = e; if (e.final) break; } }
+  let err; for (const [m, ms] of tries) { try { return await once(m, prompt, ms, maxTokens, { system, history, temperature }); } catch (e) { err = e; if (e.final) break; } }
   throw err;
 }
 

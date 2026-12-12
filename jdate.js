@@ -3,6 +3,8 @@ export const MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تی
 export const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 export const today = () => iso(new Date());
 export const addDays = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.getDate() + n); return iso(d); };
+// is a task on day d? one-day (date), weekly (days = weekday numbers 0 Sun … 6 Sat, with optional from/until), or every day
+export const qOn = (q, d) => q.date ? q.date === d : (!q.days || !q.days.length || q.days.includes(new Date(d + "T12:00").getDay())) && (!q.from || d >= q.from) && (!q.until || d <= q.until);
 export const daysBetween = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5);
 
 // Gregorian → [jy, jm, jd] (the browser's own Persian calendar)

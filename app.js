@@ -4,27 +4,28 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=60";
-import { partsModule, PARTS } from "./parts.js?v=60";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=60";
-import { systemModule, TARGET } from "./system.js?v=60";
-import { coachModule } from "./coach.js?v=60";
-import { visionModule } from "./vision.js?v=60";
-import { syncModule } from "./sync.js?v=60";
-import { assessModule } from "./assess.js?v=60";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt } from "./jdate.js?v=60";
-import { pushModule } from "./push.js?v=60";
-import { overviewModule } from "./overview.js?v=60";
-import { routineModule } from "./routine.js?v=60";
-import { inbodyModule } from "./inbody.js?v=60";
-import { calendarModule } from "./calendar.js?v=60";
-import { autoGoals, checkLine } from "./autogoal.js?v=60";
-import { plannerModule } from "./planner.js?v=60";
-import { lockModule } from "./lock.js?v=60";
-import { autoModule } from "./auto.js?v=60";
-import { voiceModule } from "./voice.js?v=60";
-import { hasAi, setAiKey, askAi, MODELS } from "./ai.js?v=60";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=60";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=61";
+import { partsModule, PARTS } from "./parts.js?v=61";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=61";
+import { systemModule, TARGET } from "./system.js?v=61";
+import { coachModule } from "./coach.js?v=61";
+import { visionModule } from "./vision.js?v=61";
+import { syncModule } from "./sync.js?v=61";
+import { assessModule } from "./assess.js?v=61";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=61";
+import { pushModule } from "./push.js?v=61";
+import { overviewModule } from "./overview.js?v=61";
+import { routineModule } from "./routine.js?v=61";
+import { inbodyModule } from "./inbody.js?v=61";
+import { calendarModule } from "./calendar.js?v=61";
+import { autoGoals, checkLine } from "./autogoal.js?v=61";
+import { plannerModule } from "./planner.js?v=61";
+import { lockModule } from "./lock.js?v=61";
+import { autoModule } from "./auto.js?v=61";
+import { voiceModule } from "./voice.js?v=61";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=61";
+import { agentModule } from "./agent.js?v=61";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=61";
 import { glassModule } from "./glass.js?v=62";
 fitViewport();
 
@@ -53,7 +54,7 @@ const cv = k => `var(${DIMS[k][1]})`;
 // XP to go from level n to n+1 grows slowly: 100, 120, 140 …
 const need = lv => 100 + (lv - 1) * 20;
 // a task is either every day (no date) or for one day (date); either may have a time (HH:MM)
-const isToday = (q, d = today()) => !q.date || q.date === d;
+const isToday = (q, d = today()) => qOn(q, d); // one-day, weekly (days/from/until) or every day
 const todayQ = () => S.quests.filter(q => isToday(q)).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
 const faTime = t => t ? t.replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]) : "";
 const rankOf = lv => RANKS.filter(r => lv >= r[0]).pop()[1];
@@ -107,7 +108,7 @@ function rollDay() {
   S.qhist[S.day] = qd; for (const x of Object.keys(S.qhist).sort().slice(0, -60)) delete S.qhist[x];
   S.streak = left === 0 && gap === 1 ? S.streak + 1 : 0;
   S.missed = gap > 1 ? S.quests.filter(q => !q.date).length : left;
-  S.quests = S.quests.filter(q => !q.date || q.date >= today()); // one-day tasks whose day has passed
+  S.quests = S.quests.filter(q => q.date ? q.date >= today() : !q.until || q.until >= today()); // one-day / weekly tasks whose time has passed
   S.done = []; S.day = today(); save();
 }
 
@@ -222,7 +223,7 @@ function breakdown(k, sc) {
 }
 
 function questRow(q) {
-  const d = S.done.includes(q.id) && isToday(q), when = [q.date && q.date !== today() ? wdJ(q.date) + " " + faDayJ(q.date) : q.date ? "فقط امروز" : "هر روز"].join("");
+  const d = S.done.includes(q.id) && isToday(q), when = [q.date && q.date !== today() ? wdJ(q.date) + " " + faDayJ(q.date) : q.date ? "فقط امروز" : q.days && q.days.length && q.days.length < 7 ? "هر " + q.days.map(n => ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"][n]).join(" و ") : "هر روز"].join("");
   return `<div class="q${d ? " done" : ""}"${isToday(q) ? ` data-q="${q.id}"` : ""} style="--c:${cv(q.s)}">
     <span class="box">${d ? "✓" : ""}</span><span class="t"><b>${q.time ? `<i class="qt num">${faTime(q.time)}</i>` : ""}${esc(q.t)}</b><small><span class="tag"></span>${DIMS[q.s][0]} · ${when}</small></span><span class="xp num">${fa(q.xp)}+</span>
     <button class="qe" data-qe="${q.id}" aria-label="ویرایش">⋯</button></div>`;
@@ -326,11 +327,27 @@ const coach = coachModule({
   get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, get vision() { return vision; }, get voice() { return voice; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), undoable: (before, msg) => undoable(before, msg), say: t => say(t),
 });
-// after the coach changed things by itself: «برگردان» puts the whole state back (12 s)
+// «هوش لئون» (agent.js + runner.js): one sentence → the right things in the right places, one undo
+const agent = agentModule({ get S() { return S; }, get planner() { return planner; }, get auto() { return auto; }, get coach() { return coach; }, get push() { return push; },
+  save: () => save(), render: () => render(), replace: x => { S = x; } });
+let lastAsk = null; // the agent's open question: the next sentence is the answer to it (5 minutes)
+async function tell(text, calDay) {
+  text = String(text || "").trim(); if (!text) return;
+  const history = lastAsk && Date.now() - lastAsk.at < 300000 ? [{ role: "user", content: lastAsk.text }, { role: "assistant", content: JSON.stringify({ ops: [], say: "", ask: lastAsk.ask }) }] : [];
+  const off = thinking("هوش لئون در حال فکر…"); let r;
+  try { r = await agent.run(text, { history, extra: calDay ? `این جمله را در «تقویم» روی روز ${calDay} گفته‌ام (اگر روز نگفتم، همان روز).` : "" }); }
+  catch (e) { off(); toast(e.say || "هوش لئون جواب نداد"); return; }
+  off(); lastAsk = r.ask && !r.done.length ? { text: (history.length ? lastAsk.text + "\n" : "") + text, ask: r.ask, at: Date.now() } : null;
+  const V = S.voice || (S.voice = { notes: [], who: "" }); V.notes.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: today(), t: text.slice(0, 600), said: r.done.length ? ["هوش لئون"] : [], reply: (r.done.length ? r.say : r.ask || r.say || "").slice(0, 300) }); V.notes = V.notes.slice(-200);
+  save(); render();
+  if (r.done.length) { undoable(r.undo, "برگشت"); say(r.say); } else say(r.ask || r.say || "چیزی برای انجام نبود");
+  return r;
+}
+// after the coach changed things by itself: «برگردان» puts the whole state back (12 s); before = a snapshot or an undo function
 function undoable(before, msg) {
   let el = $("#undo"); if (!el) { el = document.createElement("div"); el.id = "undo"; el.className = "undobar"; document.body.appendChild(el); }
   el.innerHTML = `<span>مربی اعمال کرد</span><button type="button">برگردان</button>`; el.hidden = false; clearTimeout(undoable.t);
-  el.querySelector("button").onclick = () => { S = JSON.parse(before); save(); render(); el.hidden = true; toast(msg || "برگشت"); };
+  el.querySelector("button").onclick = () => { if (typeof before === "function") before(); else { S = JSON.parse(before); save(); render(); } el.hidden = true; toast(msg || "برگشت"); };
   undoable.t = setTimeout(() => { el.hidden = true; }, 12000);
 }
 // the coach's one line back (a «بگو» note): stays a few seconds, tap to close
@@ -362,7 +379,7 @@ const inbody = inbodyModule({
 const auto = autoModule({ get S() { return S; }, save: () => save(), render: () => render(), toast: t => toast(t), gain: (x, k) => gain(x, k), today, addDays: (d, n) => addD(d, n), fa });
 // «بگو» (voice.js): what Leon says is kept, filled where it can be, and handed to the coach
 const voice = voiceModule({ get S() { return S; }, get auto() { return auto; }, save: () => save(), render: () => render(), toast: t => toast(t), today, addDays: (d, n) => addD(d, n),
-  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), brief: () => { const y = sys.state(); return y.briefDay === today() && y.brief ? y.brief : ""; }, coachGo: () => coach.go(), calOpen: d => cal.open(d), faDay: d => faDay(d), coachReply: (id, t) => coach.quick(id, t) });
+  sheet: (html, onOk) => sheet(html, null, f => onOk(f)), brief: () => { const y = sys.state(); return y.briefDay === today() && y.brief ? y.brief : ""; }, coachGo: () => coach.go(), calOpen: d => cal.open(d), faDay: d => faDay(d), coachReply: (id, t) => coach.quick(id, t), agent: (t, calDay) => hasAi() ? (tell(t, calDay), true) : false });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
@@ -549,4 +566,4 @@ lock.gate(); if (!document.getElementById("lock")) inbody.importHash();
 seed().then(() => sync.start());
 pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });
 // local tests only (headless checks on 127.0.0.1 / localhost): a handle on the modules; never on the live site
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, agent, tell, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };

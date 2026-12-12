@@ -4,10 +4,10 @@
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
 // v60 (owner via LEON CODER 2026-12-13): with an Arvan key in «تنظیمات» (ai.js) the same message goes straight to the API:
 // one tap → «در حال فکر…» → the same parse/apply → «برگردان» undoes it. No key → the copy-paste way above, unchanged.
-import { dimScore } from "./score.js?v=60";
-import { forCoach as metricsForCoach } from "./metrics.js?v=60";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=60";
-import { hasAi, askAi, thinking } from "./ai.js?v=60";
+import { dimScore } from "./score.js?v=61";
+import { forCoach as metricsForCoach } from "./metrics.js?v=61";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=61";
+import { hasAi, askAi, thinking } from "./ai.js?v=61";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -206,5 +206,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, goPlan, goGoals, goVision, paste, parse, apply, quick, send };
+  return { go, goPlan, goGoals, goVision, paste, parse, apply, quick, send, applyGoals };
 }

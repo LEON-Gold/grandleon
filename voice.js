@@ -151,6 +151,7 @@ export function voiceModule(ctx) {
   }
   function hear(text, calDay) {
     text = String(text || "").trim(); if (!text) return;
+    if (ctx.agent && ctx.agent(text, calDay)) return; // with an Arvan key «هوش لئون» does it all (agent.js); else the local parse below
     if (calDay) { // «تقویم»: everything said is something planned
       const ev = parseEvent(text, ctx.today()), q = toCal(ev, calDay), L = V().notes;
       L.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: ctx.today(), t: text.slice(0, 600), said: ["تقویم"], q: q.id }); V().notes = L.slice(-200);
@@ -170,7 +171,7 @@ export function voiceModule(ctx) {
     V().notes = L.slice(-200);
     ctx.save(); ctx.render();
     ctx.toast(said.length ? "ثبت شد: " + said.join("، ") : "یادداشت شد؛ مربی می‌خواندش");
-    if (ctx.coachReply) ctx.coachReply(L[L.length - 1].id, text); // with an Arvan key: one short line back at once
+
   }
   function undo(id) {
     const x = V().notes.find(n => n.id === id); if (!x) return;

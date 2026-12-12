@@ -4,8 +4,8 @@
 //  - Consistency Index: the last 30 days' completion, from the day logs; a day with no log inside the period counts as 0.
 //  - Growth Index: the weighted life score now against 30 days ago (or the first snapshot), in points.
 // The life score folds the eight dimensions into five categories with weights the owner can change (S.catW).
-import { dimScore, histAt, histFirst } from "./score.js?v=60";
-import { today, addDays, daysBetween } from "./jdate.js?v=60";
+import { dimScore, histAt, histFirst } from "./score.js?v=61";
+import { today, addDays, daysBetween, qOn } from "./jdate.js?v=61";
 
 export const CATS = [
   ["health", "سلامت و تناسب", ["body", "psyche"], 25],
@@ -37,7 +37,7 @@ export function overviewModule(ctx) {
   // today's items, both lists, weighted by XP
   function daily() {
     const y = ctx.sys.state(), s = S();
-    const it = [...y.q.map(q => ({ t: q.t, k: q.k, w: q.xp || 10, ok: !!q.done, pen: q.pen })), ...s.quests.filter(q => !q.date || q.date === today()).map(q => ({ t: q.t, k: q.s, w: q.xp || 10, ok: s.done.includes(q.id) }))];
+    const it = [...y.q.map(q => ({ t: q.t, k: q.k, w: q.xp || 10, ok: !!q.done, pen: q.pen })), ...s.quests.filter(q => qOn(q, today())).map(q => ({ t: q.t, k: q.s, w: q.xp || 10, ok: s.done.includes(q.id) }))];
     const tot = it.reduce((a, x) => a + x.w, 0);
     return { it, score: tot ? it.filter(x => x.ok).reduce((a, x) => a + x.w, 0) / tot * 100 : null, done: it.filter(x => x.ok).length };
   }
