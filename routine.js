@@ -4,10 +4,10 @@
 // kept) or built here by hand; every step's time and text stays editable. The week is seven templates, one per weekday.
 // Data: S.routine = { title, src, at, days: [7 × {label, steps:[step]}] (index = Date.getDay()), log: {date: {done, ex, menu, water}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{n, r, d, g}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=68";
-import { estimate } from "./food.js?v=68";
-import { dayMetrics } from "./metrics.js?v=68";
-import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=68";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=67";
+import { estimate } from "./food.js?v=67";
+import { dayMetrics } from "./metrics.js?v=67";
+import { gymDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList, menusFor, labelOf } from "./gymcore.js?v=67";
 
 const GYM = "https://api.leongold.net/api/gym/", TK = "grandleon.gymtok";
 const tok = () => { try { return localStorage.getItem(TK) || ""; } catch { return ""; } };
@@ -96,41 +96,11 @@ export function routineModule(ctx) {
   // a date: «روتین من»'s rules for a plan from there (with this app's own changes on top), else the weekday's template
   function dayOf(d) {
     const r = R(); if (!r) return null;
-    if (!r.gym) return mySleep(fromFiles(r, d, r.days ? r.days[wdOf(d)] : null));
+    if (!r.gym) return mySleep(r.days ? r.days[wdOf(d)] : null);
     const D = gymDay(r.gym, d, r.log[d]), O = r.over || {};
     D.steps = D.steps.filter(s => !(O[s.id] && O[s.id].hidden)).map(s => O[s.id] ? { ...s, ...O[s.id] } : s).concat(((r.extra || {})[wdOf(d)] || []).map(s => ({ ...s })));
-    return mySleep(fromFiles(r, d, D));
+    return mySleep(D);
   }
-  // a diet / workout plan read from a file (files.js → fromFile): between its start and end its meals / training replace
-  // that kind of step on each weekday (the «روتین من» or hand-made ones come back after the end date)
-  function fromFiles(r, d, D) {
-    const F = r.file; if (!D || !F) return D; let steps = D.steps;
-    for (const k of ["diet", "workout"]) { const f = F[k]; if (!f || d < f.from || (f.until && d > f.until)) continue;
-      steps = steps.filter(s => !pick(k)(s)).concat((f.days[wdOf(d)] || []).map(s => ({ ...s }))); }
-    return steps === D.steps ? D : { ...D, steps };
-  }
-  const MEAL_AT = [[/ناشتا/, "07:30"], [/صبحانه/, "08:00"], [/میان[‌ ]?وعده.*(صبح|اول)|^میان[‌ ]?وعده$/, "10:30"], [/ناهار|نهار/, "13:30"], [/عصرانه|میان[‌ ]?وعده/, "17:00"], [/قبل از تمرین/, "17:30"], [/بعد از تمرین/, "19:30"], [/شام/, "20:30"], [/قبل( از)? خواب/, "22:30"]];
-  const SPREAD = { 1: [6], 2: [6, 2], 3: [6, 1, 3], 4: [6, 0, 2, 4], 5: [6, 0, 1, 3, 4], 6: [6, 0, 1, 2, 3, 4], 7: [6, 0, 1, 2, 3, 4, 5] };
-  const WDRE = [[/یک ?شنبه/, 0], [/دو ?شنبه/, 1], [/سه[‌ ]?شنبه/, 2], [/چهار ?شنبه/, 3], [/پنج[‌ ]?شنبه/, 4], [/جمعه/, 5], [/(^|[^ا-ی])شنبه/, 6]];
-  // plan (body.js shape: {title, start, end, groups:[{name, items:[{t}]}]}) → the weekday steps; makes a routine if none
-  function fromFile(kind, plan) {
-    if (!R()) ctx.S.routine = { title: "روتین روزانه", src: "own", at: Date.now(), log: {}, days: [0, 1, 2, 3, 4, 5, 6].map(wd => ({ label: WDN[wd], steps: [] })) };
-    const r = R(), days = [0, 1, 2, 3, 4, 5, 6].map(() => []), mk = (t, h, k, extra = {}) => ({ id: uid(), h, t, detail: "", kind: k, ex: null, menus: null, water: 0, file: kind, ...extra });
-    if (kind === "diet") {
-      for (const g of plan.groups) { const own = hhmm((g.name.match(/\d{1,2}[:٫.]\d{2}|[۰-۹]{1,2}[:٫.][۰-۹]{2}/) || [""])[0]), at = own || (MEAL_AT.find(([re]) => re.test(g.name)) || [, ""])[1];
-        const supp = /مکمل/.test(g.name), st = mk(g.name.replace(/[·\-–]\s*[\d۰-۹:٫.]+\s*$/, "").trim(), at, supp ? "step" : "meal", { detail: g.items.map(i => i.t).join("، ") });
-        for (const wd of [0, 1, 2, 3, 4, 5, 6]) days[wd].push({ ...st }); }
-    } else {
-      // training days: a weekday named in the day's title, else spread over the week; the hour of the routine's own session
-      const own = (r.days || []).flatMap(D => D.steps).find(s => s.kind === "workout" && s.h), at = own ? own.h : "18:00";
-      const named = plan.groups.map(g => (WDRE.find(([re]) => re.test(g.name)) || [, null])[1]), spread = SPREAD[Math.min(7, plan.groups.length)] || SPREAD[7];
-      plan.groups.slice(0, 7).forEach((g, i) => { const wd = named[i] != null ? named[i] : spread[i];
-        days[wd].push(mk(g.name, at, "workout", { ex: g.items.map(it => ({ id: uid(), n: it.t, r: "", d: "", g: "" })) })); });
-    }
-    r.file = r.file || {}; r.file[kind] = { from: plan.start, until: plan.end || "", title: plan.title, plan: plan.id, days };
-    return kind === "diet" ? `روتین: ${fa(plan.groups.length)} وعده هر روز` : `روتین: ${fa(Math.min(7, plan.groups.length))} جلسه در هفته ساعت ${faT(at0(r))}`;
-  }
-  const at0 = r => { const s = (r.file.workout.days.flat()[0]); return s ? s.h : ""; };
   // the owner's own sleep times (S.body.sleep.mine, set in «تقویم» or the defaults) replace the routine's «خواب» / «بیدار»
   function mySleep(D) {
     const sl = ctx.S.body.sleep || {}; if (!D || !sl.mine) return D;
@@ -460,5 +430,5 @@ export function routineModule(ctx) {
     }
     return true;
   }
-  return { fromFile, card, page, has, meals, exercises, plans: () => { classic = true; }, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, tickAll, open: d => { view = d || today(); } };
+  return { card, page, has, meals, exercises, plans: () => { classic = true; }, refresh, linked: () => !!tok(), classic: () => classic, click, stepsOn, tickAll, open: d => { view = d || today(); } };
 }

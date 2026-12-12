@@ -2,9 +2,9 @@
 // part's data and history go into the call, with the numbers worked out here (now, 7/30-day trend, best and worst day,
 // what pulls the score down), so the answer quotes real figures and never invents them. Grand Leon-specific: the sections,
 // PARTS and the shapes of their data. The chat (chat.js) shows the picker and keeps the thread.
-import { PARTS } from "./parts.js?v=68";
-import { dimScore, partRates } from "./score.js?v=68";
-import { today, addDays } from "./jdate.js?v=68";
+import { PARTS } from "./parts.js?v=67";
+import { dimScore, partRates } from "./score.js?v=67";
+import { today, addDays } from "./jdate.js?v=67";
 
 const DIMN = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 export const THERAPY = ["mind", "psyche", "meaning"]; // therapist mode (b) for these, once its spec is in
