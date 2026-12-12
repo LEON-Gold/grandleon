@@ -3,9 +3,9 @@
 // DeepSeek-V4-Flash both read images; tested 2026-12-13). The answer is placed through the app's own stores: inbody.add()
 // (which also writes the day's weight), S.body.diet/workout plans in body.js's shape with Shamsi→ISO dates. One summary
 // line, undo through the chat (chat.keep). Only what is on the file: nothing guessed; unreadable fields are named.
-import { askAi } from "./ai.js?v=67";
-import { pdfText, pdfjs } from "./body.js?v=67";
-import { today, addDays, j2g, faFull } from "./jdate.js?v=67";
+import { askAi } from "./ai.js?v=68";
+import { pdfText, pdfjs } from "./body.js?v=68";
+import { today, addDays, j2g, faFull } from "./jdate.js?v=68";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = (n, d = 1) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d });
@@ -95,8 +95,9 @@ export function filesModule(ctx) {
     const start = dateOf(P.start) || today(), w = +P.weeks, end = dateOf(P.end) || (w > 0 && w < 60 ? addDays(start, Math.round(w * 7) - 1) : "");
     const x = { id: uid(), title: String(P.title || (kind === "diet" ? "برنامه‌ی رژیم" : "برنامه‌ی تمرین")).slice(0, 80), coach: String(P.coach || "").slice(0, 60), start, end: end && end >= start ? end : "", groups };
     const B = ctx.S.body; (B[kind] || (B[kind] = { plans: [], days: {} })).plans.push(x);
+    let rt = ""; try { if (ctx.routine && ctx.routine.fromFile) rt = ctx.routine.fromFile(kind, x); } catch {} // the routine, the home timeline, the planner, the reminders
     const n = groups.reduce((a, g) => a + g.items.length, 0);
-    const line = `برنامه‌ی ${kind === "diet" ? "رژیم" : "ورزش"} «${x.title}» ثبت شد: ${fa(groups.length)} ${kind === "diet" ? "وعده" : "روز"}، ${fa(n)} قلم، از ${faFull(start)}${x.end ? " تا " + faFull(x.end) : ""}${dateOf(P.start) ? "" : " (شروع نداشت؛ از امروز)"}${bad.length ? ` · خوانا نبود: ${bad.join("، ")}` : ""}`;
+    const line = `برنامه‌ی ${kind === "diet" ? "رژیم" : "ورزش"} «${x.title}» ثبت شد: ${fa(groups.length)} ${kind === "diet" ? "وعده" : "روز"}، ${fa(n)} قلم، از ${faFull(start)}${x.end ? " تا " + faFull(x.end) : ""}${dateOf(P.start) ? "" : " (شروع نداشت؛ از امروز)"}${rt ? " · " + rt : ""}${bad.length ? ` · خوانا نبود: ${bad.join("، ")}` : ""}`;
     return { say: line, done: [line], ops: [{ op: "file." + kind, id: x.id }] };
   }
 

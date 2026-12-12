@@ -4,33 +4,33 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=67";
-import { partsModule, PARTS } from "./parts.js?v=67";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=67";
-import { systemModule, TARGET } from "./system.js?v=67";
-import { coachModule } from "./coach.js?v=67";
-import { visionModule } from "./vision.js?v=67";
-import { syncModule } from "./sync.js?v=67";
-import { assessModule } from "./assess.js?v=67";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=67";
-import { pushModule } from "./push.js?v=67";
-import { overviewModule } from "./overview.js?v=67";
-import { routineModule } from "./routine.js?v=67";
-import { inbodyModule } from "./inbody.js?v=67";
-import { calendarModule } from "./calendar.js?v=67";
-import { autoGoals, checkLine } from "./autogoal.js?v=67";
-import { plannerModule } from "./planner.js?v=67";
-import { lockModule } from "./lock.js?v=67";
-import { autoModule } from "./auto.js?v=67";
-import { voiceModule } from "./voice.js?v=67";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=67";
-import { agentModule } from "./agent.js?v=67";
-import { chatModule } from "./chat.js?v=67";
-import { filesModule } from "./files.js?v=67";
-import { insightModule } from "./insight.js?v=67";
-import { therapistModule, CARD } from "./therapist.js?v=67";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=67";
-import { glassModule } from "./glass.js?v=67";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=68";
+import { partsModule, PARTS } from "./parts.js?v=68";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=68";
+import { systemModule, TARGET } from "./system.js?v=68";
+import { coachModule } from "./coach.js?v=68";
+import { visionModule } from "./vision.js?v=68";
+import { syncModule } from "./sync.js?v=68";
+import { assessModule } from "./assess.js?v=68";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=68";
+import { pushModule } from "./push.js?v=68";
+import { overviewModule } from "./overview.js?v=68";
+import { routineModule } from "./routine.js?v=68";
+import { inbodyModule } from "./inbody.js?v=68";
+import { calendarModule } from "./calendar.js?v=68";
+import { autoGoals, checkLine } from "./autogoal.js?v=68";
+import { plannerModule } from "./planner.js?v=68";
+import { lockModule } from "./lock.js?v=68";
+import { autoModule } from "./auto.js?v=68";
+import { voiceModule } from "./voice.js?v=68";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=68";
+import { agentModule } from "./agent.js?v=68";
+import { chatModule } from "./chat.js?v=68";
+import { filesModule } from "./files.js?v=68";
+import { insightModule } from "./insight.js?v=68";
+import { therapistModule, CARD } from "./therapist.js?v=68";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=68";
+import { glassModule } from "./glass.js?v=68";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -409,7 +409,7 @@ async function talk(k, q, history) {
 }
 const tel = t => esc(t).replace(/(۱۴۸۰|۱۲۳|۱۱۵)/g, n => `<a href="tel:${n.replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))}">${n}</a>`);
 const helpCard = kind => { const L = CARD.split("\n"); if (kind === "abuse") { const i = L.findIndex(l => l.includes("۱۲۳")); if (i > 1) L.splice(1, 0, L.splice(i, 1)[0]); L.push("اگر در خطری، جای امن اولویت اوله."); } return `<div>${tel(L.join("\n"))}</div>`; };
-const files = filesModule({ get S() { return S; }, get inbody() { return inbody; }, save: () => save() });
+const files = filesModule({ get S() { return S; }, get inbody() { return inbody; }, get routine() { return routine; }, save: () => save() });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
