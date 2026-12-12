@@ -1,7 +1,7 @@
 // «هوش لئون» chat tab, generic: a thread (kept in the synced state, last 200), a box with mic and send, «امروز چه کردم» on
 // top with an undo chip on every action. The app gives: S (state holder), run(text, history) → {say, ask, done, ops},
 // mic {state(), toggle()}, save/render/toast. Undo diffs stay on this device only (localStorage), never in sync.
-import { diff, revert } from "./undo.js?v=65";
+import { diff, revert } from "./undo.js?v=66";
 
 const UK = "grandleon.undo", KEEP = 200, SEND = 20;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -14,7 +14,7 @@ const saveU = u => { try { const k = Object.keys(u); for (const x of k.slice(0, 
 
 export function chatModule(ctx) {
   const C = () => ctx.S.chat || (ctx.S.chat = { msgs: [] });
-  let busy = false, draft = "";
+  let busy = false, draft = "", focus = null, picking = ""; // focus {k, id}: questions about one progress part (ctx.topics)
 
   // keep one AI action: a line in the thread, its diff on this device; used by the chat and by auto-runs (by: "auto")
   function keep(before, r, by = "chat") {
@@ -25,10 +25,19 @@ export function chatModule(ctx) {
     C().msgs = C().msgs.slice(-KEEP); return id;
   }
   function history() {
-    return C().msgs.slice(-SEND).map(m => m.by === "me" ? { role: "user", content: m.t } : { role: "assistant", content: JSON.stringify({ ops: m.ops || [], say: m.ask ? "" : m.t, ask: m.ask ? m.t : "" }) });
+    return C().msgs.filter(m => !m.fk).slice(-SEND).map(m => m.by === "me" ? { role: "user", content: m.t } : { role: "assistant", content: JSON.stringify({ ops: m.ops || [], say: m.ask ? "" : m.t, ask: m.ask ? m.t : "" }) });
   }
+  // a question about the focused part: answer only (no ops), with that part's data; the thread keeps the label
+  async function askTopic(text) {
+    const { k, id } = focus, label = ctx.topics.label(k, id), hist = C().msgs.filter(m => m.fk === k && (m.fid || "") === (id || "")).slice(-6).map(m => ({ role: m.by === "me" ? "user" : "assistant", content: m.t }));
+    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000), fk: k, fid: id || "", f: label }); busy = true; draft = ""; ctx.save(); ctx.render(); down();
+    let t; try { t = await ctx.topics.ask(k, id, text, hist); } catch (e) { t = e.say || "هوش لئون الان جواب نداد؛ دوباره بپرس"; }
+    busy = false; C().msgs.push({ id: uid(), by: "ai", ts: Date.now(), t: String(t || "").slice(0, 2000), fk: k, fid: id || "", f: label }); C().msgs = C().msgs.slice(-KEEP); ctx.save(); ctx.render(); down();
+  }
+  function setFocus(k, id) { focus = k ? { k, id: id || "*" } : null; picking = ""; }
   async function send(text) {
     text = String(text || "").trim(); if (!text || busy) return;
+    if (focus && ctx.topics) return askTopic(text);
     const hist = history();
     C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000) }); busy = true; draft = ""; ctx.save(); ctx.render(); down();
     const before = JSON.parse(JSON.stringify(ctx.S)); let r;
@@ -58,20 +67,33 @@ export function chatModule(ctx) {
     if (!L.length) return "";
     return `<section class="card chday"><small>امروز چه کردم</small><ul>${L.map(m => m.did.map((x, i) => `<li${m.undone ? ' class="off"' : ""}><time>${hm(m.ts)}</time><span>${esc(x)}</span>${i === 0 && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : i === 0 && m.undone ? `<em>برگشت</em>` : ""}</li>`).join("")).join("")}</ul>${all.length > 3 ? `<p class="more">و ${fa(all.length - 3)} کار دیگر؛ در گفتگو پایین‌تر</p>` : ""}</section>`;
   }
+  function focusRow() {
+    const T = ctx.topics, lab = focus ? T.label(focus.k, focus.id) : "";
+    let pick = "";
+    if (picking === "sec") pick = `<div class="chpick"><small>درباره‌ی کدام بخش «پیشرفت»؟</small>${T.sections().map(x => `<button type="button" data-ch="sec" data-k="${x.k}">${esc(x.name)}</button>`).join("")}</div>`;
+    else if (picking) pick = `<div class="chpick"><small>${esc(T.label(picking))} › کدام قسمت؟</small>${T.parts(picking).map(x => `<button type="button" data-ch="part" data-k="${picking}" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>`;
+    return `<div class="chfocus"><button type="button" class="chip${focus ? " on" : ""}" data-ch="pick">${focus ? "درباره‌ی: " + esc(lab) : "بپرس درباره‌ی یک بخش پیشرفت ›"}</button>${focus ? `<button type="button" class="chx" data-ch="unfocus" aria-label="برگرد به کارها">×</button>` : ""}</div>${pick}`;
+  }
   function page() {
     const M = C().msgs, mic = ctx.mic.state();
-    const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}"><p>${esc(m.t)}</p>${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
+    const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}">${m.f ? `<small class="chf">${esc(m.f)}</small>` : ""}<p>${esc(m.t)}</p>${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
       : `<div class="chempty"><b>هر چه می‌خواهی بگو</b><p>«فردا ساعت ۵ دندان‌پزشکی»، «پنجاه تومن بنزین زدم»، «هدف وزنم را دو ماهه کن»؛ خودم در جای درستش می‌گذارم.${ctx.attach ? "<br>آزمایش InBody یا برنامه‌ی رژیم و ورزش را هم با 📎 بفرست." : ""}</p></div>`;
     return `<h1 class="ptitle">مربی</h1>${todayCard()}<section class="card chbox"><div class="chlog" id="chlog">${log}${busy ? `<div class="cm ai wait"><p><i></i><i></i><i></i></p></div>` : ""}</div>
       ${mic.on ? `<div class="chlive" id="vlive">${esc(mic.live) || mic.label}</div>` : ""}
+      ${ctx.topics ? focusRow() : ""}
       <form class="chin" data-ch="form">${ctx.attach ? `<label class="chatt" aria-label="فایل یا عکس"><input type="file" accept="application/pdf,.pdf,image/*" data-ch="file" hidden${busy ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></label>` : ""}<button type="button" class="chmic${mic.on ? " on" : ""}" data-ch="mic" aria-label="${mic.on ? "تمام" : "حرف بزن"}"${mic.wait ? " disabled" : ""}><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-        <textarea name="t" rows="1" dir="auto" placeholder="بنویس یا بگو…" enterkeyhint="send">${esc(draft)}</textarea>
+        <textarea name="t" rows="1" dir="auto" placeholder="${focus ? "سؤالت را بنویس…" : "بنویس یا بگو…"}" enterkeyhint="send">${esc(draft)}</textarea>
         <button class="chsend" aria-label="بفرست"${busy ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></svg></button></form></section>`;
   }
   // wiring: one listener on the document, after each render the log scrolls to the end
   function bind() {
     document.addEventListener("click", e => { const b = e.target.closest("[data-ch]"); if (!b || b.tagName === "FORM") return;
-      if (b.dataset.ch === "undo") undo(b.dataset.id); else if (b.dataset.ch === "mic") { keepDraft(); ctx.mic.toggle(); } });
+      const c = b.dataset.ch; keepDraft();
+      if (c === "undo") undo(b.dataset.id); else if (c === "mic") ctx.mic.toggle();
+      else if (c === "pick") { picking = picking ? "" : "sec"; ctx.render(); }
+      else if (c === "sec") { const k = b.dataset.k; if (ctx.topics.parts(k).length) picking = k; else setFocus(k); ctx.render(); down(); }
+      else if (c === "part") { setFocus(b.dataset.k, b.dataset.id); ctx.render(); down(); const a = document.querySelector("form[data-ch=form] textarea"); if (a) a.focus(); }
+      else if (c === "unfocus") { setFocus(null); ctx.render(); } });
     document.addEventListener("change", e => { if (e.target.matches("input[data-ch=file]") && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ""; file(f); } });
     document.addEventListener("submit", e => { const f = e.target.closest("form[data-ch=form]"); if (!f) return; e.preventDefault(); send(f.t.value); });
     document.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && e.target.matches("form[data-ch=form] textarea") && !e.isComposing) { e.preventDefault(); send(e.target.value); } });
@@ -79,5 +101,5 @@ export function chatModule(ctx) {
   }
   const keepDraft = () => { const a = document.querySelector("form[data-ch=form] textarea"); if (a) draft = a.value; };
   bind();
-  return { page, send, file, keep, undo, todayCard, down, get busy() { return busy; } };
+  return { page, send, file, keep, undo, todayCard, down, focus: setFocus, get focused() { return focus; }, get busy() { return busy; } };
 }
