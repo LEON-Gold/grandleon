@@ -1022,18 +1022,14 @@ details.rec code { font-size: 11.5px; background: rgba(255,255,255,.06); padding
 .vnotes em.r { color: var(--text); opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .aiwait i { animation: none; } }
 
-/* ==== v62 glass skin (glass.js; LEON CODER 2026-12-13, style only from a reference video) ====
-   html[data-skin="gold"]: black + gold. html[data-skin="ice"]: icy blue, light. Both: an abstract photo-like ground drawn
-   here (no photo, no licence), frosted cards (blur + thin light border + big radius), high-contrast text for sunlight. */
+/* ==== v62 glass skin (glass.js; LEON CODER 2026-12-13, style only from a reference video; owner chose black + gold) ====
+   html[data-skin="gold"]: an abstract photo-like ground drawn here (no photo, no licence), frosted cards
+   (blur + thin light border + big radius), high-contrast text for sunlight. */
 html[data-skin=gold] { --bg: #0D0D0E; --card: rgba(24,24,26,.62); --card2: rgba(40,38,36,.66); --line: rgba(212,175,106,.16); --hair: rgba(212,175,106,.16);
   --text: #F2EEE6; --mute: #B5AFA4; --accent: #D4AF6A; --accent2: #E6CC94; --gold-a: rgba(212,175,106,.16);
   --gl-edge: rgba(255,240,210,.14); --gl-shine: rgba(255,236,200,.07); --gl-track: rgba(255,255,255,.09); --gl-lit: #D4AF6A; --gl-ink: #0D0D0E; }
-html[data-skin=ice] { color-scheme: light; --bg: #DCE7EF; --card: rgba(255,255,255,.58); --card2: rgba(255,255,255,.74); --line: rgba(20,52,77,.12); --hair: rgba(255,255,255,.7);
-  --text: #0E2232; --mute: #46606F; --accent: #1F6A99; --accent2: #2D7FB3; --gold-a: rgba(31,106,153,.12); --ivory: #0E2232; --ink: #F4F8FB;
-  --d-body: #B0634A; --d-mind: #4F62A8; --d-psyche: #7D5A98; --d-work: #9A7330; --d-money: #3F7A57; --d-people: #A65468; --d-meaning: #2F6F94; --d-life: #6B7A2E;
-  --gl-edge: rgba(255,255,255,.85); --gl-shine: rgba(255,255,255,.35); --gl-track: rgba(14,34,50,.1); --gl-lit: #1F6A99; --gl-ink: #FFFFFF; }
 
-/* the ground: layered light over a fine grain (an aerial-landscape feel, nothing real) */
+/* the ground: layered light over a fine grain (nothing real) */
 html[data-skin] body { background-color: var(--bg); background-repeat: no-repeat; background-size: cover; }
 html[data-skin=gold] body { background-image:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .85 0 0 0 0 .6 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
@@ -1042,14 +1038,6 @@ html[data-skin=gold] body { background-image:
   radial-gradient(120% 70% at 60% 115%, rgba(212,175,106,.20), transparent 60%),
   linear-gradient(170deg, #17140F 0%, #0D0D0E 45%, #100E0B 100%);
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat; background-size: 220px, cover, cover, cover, cover; }
-html[data-skin=ice] body { background-image:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .32 0 0 0 0 .42 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-  radial-gradient(70% 40% at 15% 8%, rgba(255,255,255,.95), transparent 70%),
-  radial-gradient(60% 35% at 90% 30%, rgba(120,160,190,.45), transparent 70%),
-  radial-gradient(80% 45% at 20% 70%, rgba(90,130,160,.35), transparent 70%),
-  radial-gradient(70% 40% at 95% 95%, rgba(255,255,255,.8), transparent 70%),
-  linear-gradient(165deg, #EEF4F8 0%, #CFDDE8 40%, #B9CCDA 70%, #DCE7EF 100%);
-  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat; background-size: 220px, cover, cover, cover, cover, cover; }
 html[data-skin] #scr, html[data-skin] main { background: transparent; }
 
 /* frosted cards everywhere */
@@ -1057,20 +1045,7 @@ html[data-skin] .card, html[data-skin] .drow, html[data-skin] .stat, html[data-s
   background: linear-gradient(160deg, var(--gl-shine), transparent 45%), var(--card); border: 1px solid var(--gl-edge);
   -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
 html[data-skin] .card { border-radius: 26px; box-shadow: 0 10px 30px -18px rgba(0,0,0,.45); }
-html[data-skin=ice] .card { box-shadow: 0 10px 30px -16px rgba(30,60,90,.28); }
 html[data-skin] .card.inv { background: var(--ivory); color: var(--ink); border-color: transparent; }
-html[data-skin=ice] .card.inv .eyebrow, html[data-skin=ice] .b-focus .when { color: rgba(244,248,251,.75); }
-html[data-skin=ice] .pbtn { background: var(--ink); color: var(--ivory); }
-html[data-skin=ice] .add { color: var(--mute); border-color: rgba(14,34,50,.22); }
-html[data-skin=ice] .btn { color: #fff; }
-html[data-skin=ice] input, html[data-skin=ice] select, html[data-skin=ice] textarea { background: rgba(255,255,255,.8); color: var(--text); }
-html[data-skin=ice] .motto { color: var(--accent); }
-html[data-skin=ice] .tabs { background: rgba(240,246,250,.78) !important; border-color: rgba(255,255,255,.8) !important; -webkit-backdrop-filter: blur(20px) saturate(1.4) !important; backdrop-filter: blur(20px) saturate(1.4) !important; }
-html[data-skin=ice] .tabs button.on, html[data-skin=ice] .tabs button.on svg { color: var(--accent); }
-html[data-skin=ice] .tabs button.on { background: rgba(255,255,255,.9); }
-html[data-skin=ice] .tabs button.on::after { background: var(--accent) !important; }
-html[data-skin=ice] .sheet { background: rgba(20,40,60,.35); }
-html[data-skin=ice] .sheet > * { background: #F4F8FB; color: var(--text); }
 html[data-skin=gold] .tabs { background: rgba(18,17,16,.72) !important; -webkit-backdrop-filter: blur(20px) saturate(1.4) !important; backdrop-filter: blur(20px) saturate(1.4) !important; border-color: rgba(212,175,106,.18) !important; }
 html[data-skin] .dhead .big { display: none; }
 
@@ -1096,13 +1071,9 @@ html[data-skin] .dhead .big { display: none; }
 .g-spark { display: block; width: 100%; height: 40px; }
 .g-spark .ln { fill: none; stroke: var(--gl-lit); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .g-spark .ar { fill: var(--gl-lit); opacity: .12; } .g-spark .kn { fill: var(--gl-lit); }
-.g-chips, .g-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.g-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .g-chip { border-radius: 999px; padding: 5px 12px; font-size: calc(var(--k) * .74); color: var(--mute); background: var(--gl-track); border: 1px solid var(--gl-edge); }
 .g-chip b { color: var(--text); }
-.g-pills { justify-content: center; margin: 18px 0 0; }
-.g-pill { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--gl-edge); background: var(--card); color: var(--mute); cursor: pointer;
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: calc(var(--k) * .78); }
-.g-pill.on { background: var(--gl-lit); color: var(--gl-ink); border-color: transparent; font-weight: 700; }
 .g-segs { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 5px; margin: 14px 0 8px; direction: rtl; }
 .g-segs i { height: 12px; border-radius: 6px; background: var(--gl-track); }
 .g-segs i.on { background: var(--gl-lit); animation: gl-fade 500ms var(--ease) both; }
@@ -1130,10 +1101,3 @@ html[data-skin] .dhead .big { display: none; }
 .gl { animation: gl-zoom 620ms var(--ease) both; } .g-wrap > .gl:nth-child(2) { animation-delay: 60ms; } .g-wrap > .gl:nth-child(3) { animation-delay: 120ms; } .g-wrap > .gl:nth-child(n+4) { animation-delay: 180ms; }
 @keyframes gl-zoom { from { opacity: 0; transform: scale(.965); } }
 @media (prefers-reduced-motion: reduce) { .gl, .g-ring .fg, .g-semi .fg, .g-bars .b i, .g-segs i.on { animation: none; } }
-html[data-skin=ice] #lock { color-scheme: dark; --text: #F2EEE6; --mute: #B5AFA4; --accent: #D4AF6A; --accent2: #E6CC94; --card: #18181A; --card2: #232325; --line: rgba(212,175,106,.2); color: #F2EEE6; } /* the lock keeps its dark guilloché look */
-/* ice: the older gold tokens turn blue so every section follows */
-html[data-skin=ice] { --champagne-500: #1F6A99; --champagne-400: #2D7FB3; --ivory-100: #0E2232; --muted-400: #46606F; --graphite-900: rgba(255,255,255,.6); --graphite-800: rgba(255,255,255,.75); --graphite-700: rgba(20,52,77,.12); --g-soft: rgba(255,255,255,.6); }
-html[data-skin=ice] .rings .tr { stroke: var(--gl-track) !important; } html[data-skin=ice] .rings .f2 { stroke: #8FB3CC; }
-html[data-skin=ice] .timer { background: rgba(255,255,255,.7); border-color: rgba(31,106,153,.25); } html[data-skin=ice] .timer b, html[data-skin=ice] .timer .num { color: var(--text); }
-html[data-skin=ice] .play { background: var(--accent); color: #fff; }
-html[data-skin=ice] .btn { background: var(--accent) !important; color: #fff !important; }

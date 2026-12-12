@@ -1,18 +1,11 @@
 // «شیشه»: the glass dashboard skin (LEON CODER 2026-12-13, style only from a reference video: photo ground, frosted cards,
 // ring and half-ring gauges, slim bars with one lit bar, KPI tile with a sparkline, a segmented «done» bar, a message list).
-// Two colourways for the owner to choose: html[data-skin="gold"] (black + gold) and html[data-skin="ice"] (icy blue).
+// The owner chose black + gold (2026-12-13): html[data-skin="gold"] switches the glass styles in app.css on.
 // Widgets only read state; every number comes from recorded data (a missing value shows «–», never an invented one).
 import { dimScore } from "./score.js?v=61";
 import { today, g2j, MONTHS } from "./jdate.js?v=61";
 
-const SKIN_KEY = "grandleon.skin", SKINS = [["gold", "مشکی و طلایی"], ["ice", "آبی یخی"]];
-export const skin = () => { try { const v = localStorage.getItem(SKIN_KEY); return SKINS.some(s => s[0] === v) ? v : "gold"; } catch { return "gold"; } };
-function setSkin(v) {
-  try { localStorage.setItem(SKIN_KEY, v); } catch {}
-  document.documentElement.dataset.skin = v;
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === "ice" ? "#DCE7EF" : "#0D0D0E";
-}
-setSkin(skin());
+document.documentElement.dataset.skin = "gold";
 
 export function glassModule(ctx) {
   const S = () => ctx.S, { fa, esc, cv, DIMS } = ctx, DK = Object.keys(DIMS);
@@ -42,7 +35,6 @@ export function glassModule(ctx) {
   const bars = R => { const hi = Math.max(...R.map(r => r[1]), 1);
     return `<div class="g-bars" style="--n:${R.length}">${R.map((r, i) => `<div class="b${i === R.length - 1 ? " lit" : ""}"><span class="v num">${r[1] ? short(r[1]) : ""}</span><i style="--h:${(r[1] / hi * 100).toFixed(1)}%"></i><small>${r[0]}</small></div>`).join("")}</div>`; };
   const short = n => n >= 1e9 ? fa(Math.round(n / 1e8) / 10) + "B" : n >= 1e6 ? fa(Math.round(n / 1e5) / 10) + "M" : n >= 1e3 ? fa(Math.round(n / 100) / 10) + "K" : fa(Math.round(n));
-  const pills = () => `<div class="g-pills" role="group" aria-label="رنگ برنامه">${SKINS.map(([v, l]) => `<button class="g-pill${skin() === v ? " on" : ""}" data-skin="${v}" aria-pressed="${skin() === v}">${l}</button>`).join("")}</div>`;
 
   // ---- data ----
   const need = lv => ctx.need(lv);
@@ -95,17 +87,15 @@ export function glassModule(ctx) {
       ${M.map(m => `<div class="g-msg"><span class="g-av" aria-hidden="true">م</span><div><div class="g-mh"><b>مربی</b><small class="num">${esc(m.when)}</small></div><p>${esc(m.t)}</p>${m.re ? `<small class="g-re">در جواب: ${esc(m.re)}</small>` : ""}</div></div>`).join("")}</section>`;
   }
 
-  // home: the glass block goes right after the focus card, the skin switch at the very end
+  // home: the glass block goes right after the focus card
   function home(pg) {
     const i = pg.indexOf('<section class="card b-next"'), g = `<div class="g-wrap">${kpi()}${day()}${gauges()}${money()}${notes()}</div>`;
-    const out = i < 0 ? g + pg : pg.slice(0, i) + g + pg.slice(i);
-    const j = out.lastIndexOf('<p class="motto">'); return j < 0 ? out + pills() : out.slice(0, j) + pills() + out.slice(j);
+    return i < 0 ? g + pg : pg.slice(0, i) + g + pg.slice(i);
   }
   // «پیشرفت»: the ring grid and the spending bars above the octagon
   const progress = () => `<div class="g-wrap">${gauges(false)}${money()}</div>`;
   // one dimension: a half-ring for its score
   const dim = k => { const v = fin(k); return `<section class="card gl g-dimhead" style="--c:${cv(k)}"><div class="g-semiw">${semi(v ? v * 10 : null, 168)}<b class="num">${v ? fa(v) : "–"}<small>/۱۰</small></b><small>نمره‌ی امروز</small></div></section>`; };
 
-  document.addEventListener("click", e => { const b = e.target.closest("[data-skin]"); if (!b || b === document.documentElement) return; setSkin(b.dataset.skin); ctx.render(); });
-  return { home, progress, dim, kpi, gauges, skin };
+  return { home, progress, dim, kpi, gauges };
 }
