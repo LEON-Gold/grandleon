@@ -4,8 +4,8 @@
 //  - Consistency Index: the last 30 days' completion, from the day logs; a day with no log inside the period counts as 0.
 //  - Growth Index: the weighted life score now against 30 days ago (or the first snapshot), in points.
 // The life score folds the eight dimensions into five categories with weights the owner can change (S.catW).
-import { dimScore, histAt, histFirst } from "./score.js?v=62";
-import { today, addDays, daysBetween, qOn } from "./jdate.js?v=62";
+import { dimScore, histAt, histFirst } from "./score.js?v=63";
+import { today, addDays, daysBetween, qOn } from "./jdate.js?v=63";
 
 export const CATS = [
   ["health", "سلامت و تناسب", ["body", "psyche"], 25],
@@ -152,7 +152,7 @@ export function overviewModule(ctx) {
     const f = F(), run = f.run, ft = todayFocus(), sess = f.log.filter(x => x.day === t).slice(-3).reverse();
     const d0 = openDay && weekOf(t).includes(openDay) ? openDay : t, wk = weekOf(t);
     return `<header class="ov-head"><div><small class="eyebrow">${ctx.faDate(new Date())}</small><h1>${hi}، ${esc(s.name)}</h1></div>
-      <div class="ibtns"><button class="ib" data-tab="me" aria-label="یادآورها و تنظیمات"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg></button></div></header>
+      <div class="ibtns"><button class="ib" data-tab="me" aria-label="تنظیمات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2"/><circle cx="12" cy="12" r="6.2"/></svg></button><button class="ib" data-tab="me" aria-label="یادآورها"><svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg></button></div></header>
     <div class="bento">
       <section class="card inv b-focus"><small class="eyebrow">${y.briefDay === t && y.focus ? "تمرکز امروز · از مربی" : "کار بعدی"}</small>
         <b class="ft">${focusT ? esc(focusT) : "امروز کاری ثبت نشده"}</b>

@@ -198,7 +198,7 @@ export function voiceModule(ctx) {
     catch { loading = -1; close(); ctx.render(); ctx.toast("موتور صدا نیامد؛ اینترنت را ببین و دوباره بزن"); return; }
     loading = -1;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }); }
-    catch { close(); ctx.render(); ctx.toast("برای حرف زدن، اجازه‌ی میکروفون لازم است"); return typeBox(); }
+    catch { close(); ctx.render(); ctx.toast("برای حرف زدن، اجازه‌ی میکروفون لازم است"); return typeBox(calTo); }
     try { await ac.resume(); } catch {}
     krec = new model.KaldiRecognizer(ac.sampleRate); fin = ""; live = "";
     krec.on("result", m => { const t = ((m.result && m.result.text) || "").trim(); if (t) fin += t + " "; live = fin.trim(); show(); });
@@ -224,16 +224,17 @@ export function voiceModule(ctx) {
   // the browser's own recognition: only where Vosk can't run
   function listenSR() {
     if (listening) { try { rec.stop(); } catch {} return; }
-    if (!SR) return typeBox();
+    if (!SR) return typeBox(calTo);
     rec = new SR(); rec.lang = "fa-IR"; rec.interimResults = true; rec.continuous = true; live = ""; let got = false;
     rec.onresult = e => { let fin = "", tmp = ""; for (const r of e.results) (r.isFinal ? (fin += r[0].transcript + " ") : (tmp += r[0].transcript)); live = (fin + tmp).trim(); got = true; const el = document.getElementById("vlive"); if (el) el.textContent = live || "…"; };
-    rec.onerror = e => { listening = false; ctx.render(); if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { SRok = false; typeBox(); } };
+    rec.onerror = e => { listening = false; ctx.render(); if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { SRok = false; typeBox(calTo); } };
     rec.onend = () => { const t = live; listening = false; live = ""; if (got && t) hear(t, calTo); else ctx.render(); };
-    try { rec.start(); listening = true; ctx.render(); } catch { typeBox(); }
+    try { rec.start(); listening = true; ctx.render(); } catch { typeBox(calTo); }
   }
   let SRok = true;
   // the iPhone keyboard's own mic: the box opens with the keyboard up, Leon taps 🎤 on the keyboard and talks
   function typeBox(to) {
+    if (to === "chat") { const a = document.querySelector("form[data-ch=form] textarea"); if (a) a.focus(); return; }
     if (to) return ctx.sheet(`<h3>چه برنامه‌ای داری؟</h3><p class="hint">روز و ساعتش را هم بگو.</p><textarea name="t" rows="3" dir="auto" placeholder="مثلاً: فردا ساعت پنج عصر دندان‌پزشکی"></textarea>`, f => { hear(String(f.get("t") || ""), to); }), setTimeout(() => { const a = document.querySelector("#sheet textarea[name=t]"); if (a) a.focus(); }, 80);
     ctx.sheet(`<h3>بگو چه شد</h3><p class="hint">روی میکروفونِ کیبورد بزن و حرف بزن؛ بعد «ثبت».</p><textarea name="t" rows="4" dir="auto" placeholder="مثلاً: رسیدم باشگاه، دو لیوان آب خوردم، پنجاه تومن بنزین زدم"></textarea>`, f => { hear(String(f.get("t") || "")); });
     setTimeout(() => { const a = document.querySelector("#sheet textarea[name=t]"); if (a) a.focus(); }, 80);
@@ -267,5 +268,7 @@ export function voiceModule(ctx) {
   // for the coach: the last two days' notes, with what the app already filled
   function forCoach() { const t = ctx.today(), y = ctx.addDays(t, -1); return V().notes.filter(n => n.day === t || n.day === y).map(n => ({ day: n.day === t ? "امروز" : "دیروز", time: hhmm(n.ts), said: n.t, appFilled: n.said.join("، ") })); }
   const who = () => V().who || "";
-  return { card, calCard, click, hear, forCoach, who, parse };
+  // the «مربی» chat tab uses the same mic: what is heard goes into the chat (ctx.agent routes "chat")
+  const state = () => ({ on: listening || loading >= 0 || ending, wait: loading >= 0 || ending, live, label: loading >= 0 ? "فقط بار اول: موتور صدای فارسی را می‌آورم…" : ending ? "دارم می‌نویسم…" : "دارم گوش می‌دهم… تمام شد دوباره بزن" });
+  return { card, calCard, click, hear, forCoach, who, parse, state, chatMic: () => listen("chat") };
 }
