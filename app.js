@@ -4,31 +4,31 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=64";
-import { partsModule, PARTS } from "./parts.js?v=64";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=64";
-import { systemModule, TARGET } from "./system.js?v=64";
-import { coachModule } from "./coach.js?v=64";
-import { visionModule } from "./vision.js?v=64";
-import { syncModule } from "./sync.js?v=64";
-import { assessModule } from "./assess.js?v=64";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=64";
-import { pushModule } from "./push.js?v=64";
-import { overviewModule } from "./overview.js?v=64";
-import { routineModule } from "./routine.js?v=64";
-import { inbodyModule } from "./inbody.js?v=64";
-import { calendarModule } from "./calendar.js?v=64";
-import { autoGoals, checkLine } from "./autogoal.js?v=64";
-import { plannerModule } from "./planner.js?v=64";
-import { lockModule } from "./lock.js?v=64";
-import { autoModule } from "./auto.js?v=64";
-import { voiceModule } from "./voice.js?v=64";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=64";
-import { agentModule } from "./agent.js?v=64";
-import { chatModule } from "./chat.js?v=64";
-import { filesModule } from "./files.js?v=64";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=64";
-import { glassModule } from "./glass.js?v=64";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=65";
+import { partsModule, PARTS } from "./parts.js?v=65";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=65";
+import { systemModule, TARGET } from "./system.js?v=65";
+import { coachModule } from "./coach.js?v=65";
+import { visionModule } from "./vision.js?v=65";
+import { syncModule } from "./sync.js?v=65";
+import { assessModule } from "./assess.js?v=65";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=65";
+import { pushModule } from "./push.js?v=65";
+import { overviewModule } from "./overview.js?v=65";
+import { routineModule } from "./routine.js?v=65";
+import { inbodyModule } from "./inbody.js?v=65";
+import { calendarModule } from "./calendar.js?v=65";
+import { autoGoals, checkLine } from "./autogoal.js?v=65";
+import { plannerModule } from "./planner.js?v=65";
+import { lockModule } from "./lock.js?v=65";
+import { autoModule } from "./auto.js?v=65";
+import { voiceModule } from "./voice.js?v=65";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=65";
+import { agentModule } from "./agent.js?v=65";
+import { chatModule } from "./chat.js?v=65";
+import { filesModule } from "./files.js?v=65";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=65";
+import { glassModule } from "./glass.js?v=65";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -578,4 +578,4 @@ lock.gate(); if (!document.getElementById("lock")) inbody.importHash();
 seed().then(() => sync.start());
 pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });
 // local tests only (headless checks on 127.0.0.1 / localhost): a handle on the modules; never on the live site
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, agent, tell, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, agent, tell, sync, chat, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };

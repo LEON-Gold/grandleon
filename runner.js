@@ -8,7 +8,7 @@
 //   {"ops":[{"op":"name", ...args}], "say":"one short Persian line of what was done", "ask":"a short question, or empty"}
 // Every op is checked first; if any is unknown or fails its check, nothing is applied and the reason comes back as a
 // question (never a guess). Temperature 0, so the same sentence gives the same ops.
-import { askAi } from "./ai.js?v=64";
+import { askAi } from "./ai.js?v=65";
 
 export function makeRunner({ map, ops, state, snapshot, restore, commit, rules = "" }) {
   const opsDoc = Object.entries(ops).map(([k, o]) => `- ${k}: ${o.doc}`).join("\n");

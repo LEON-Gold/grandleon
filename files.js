@@ -3,9 +3,9 @@
 // DeepSeek-V4-Flash both read images; tested 2026-12-13). The answer is placed through the app's own stores: inbody.add()
 // (which also writes the day's weight), S.body.diet/workout plans in body.js's shape with Shamsi→ISO dates. One summary
 // line, undo through the chat (chat.keep). Only what is on the file: nothing guessed; unreadable fields are named.
-import { askAi } from "./ai.js?v=64";
-import { pdfText, pdfjs } from "./body.js?v=64";
-import { today, addDays, j2g, faFull } from "./jdate.js?v=64";
+import { askAi } from "./ai.js?v=65";
+import { pdfText, pdfjs } from "./body.js?v=65";
+import { today, addDays, j2g, faFull } from "./jdate.js?v=65";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = (n, d = 1) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: d });

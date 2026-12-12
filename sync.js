@@ -8,7 +8,7 @@ const K = { token: "grandleon.gh", base: "grandleon.syncbase" };
 const b64 = s => btoa(unescape(encodeURIComponent(s))), unb64 = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ""))));
 
 export function syncModule(ctx) {
-  let sha = null, timer = null, busy = false, state = "off", lastErr = "", lastAt = 0;
+  let sha = null, timer = null, busy = false, again = false, state = "off", lastErr = "", lastAt = 0;
   const token = () => localStorage.getItem(K.token) || "";
   const H = () => ({ Accept: "application/vnd.github+json", Authorization: "Bearer " + token() });
   const strip = s => { const { mt, ...r } = s; return JSON.stringify(r); };
@@ -57,19 +57,23 @@ export function syncModule(ctx) {
       for (let tries = 0; tries < 3; tries++) {
         const { doc, sha: s2 } = await pull(); sha = s2;
         const L = ctx.S, mine = strip(L) !== base(), theirs = doc && strip(doc) !== base();
-        if (!doc) { if (await push(L)) { setBase(L); break; } continue; }
+        // the base is the copy that was SENT, not the live state: a change made while the PUT is in flight (the coach's
+        // reply, 2026-12-13 bug) must still count as «mine» next round, or the shared copy would replace it
+        if (!doc) { const sent = JSON.parse(JSON.stringify(L)); if (await push(sent)) { setBase(sent); break; } continue; }
         if (!base()) { ctx.replace(doc); setBase(doc); break; } // a device joining takes the shared copy (owner wiped everything 2026-12-05; old copies must not come back)
         if (theirs && !mine) { ctx.replace(doc); setBase(doc); break; }
         if (!theirs && !mine) break;
         const next = theirs ? merge(L, doc, (doc.mt || 0) > (L.mt || 0) ? "b" : "a") : L;
         next.mt = Date.now(); if (theirs) ctx.replace(next);
-        if (await push(next)) { setBase(next); break; }
+        const sent = JSON.parse(JSON.stringify(next));
+        if (await push(sent)) { setBase(sent); break; }
       }
       lastAt = Date.now(); set("ok");
     } catch (e) { set("err", e.message); }
     busy = false;
+    if (again) { again = false; soon(); } // something changed during this round: one more round
   }
-  const soon = () => { if (!token()) return; clearTimeout(timer); timer = setTimeout(run, 2500); };
+  const soon = () => { if (!token()) return; if (busy) { again = true; return; } clearTimeout(timer); timer = setTimeout(run, 2500); };
 
   function start() {
     if (!token()) return set("off");
