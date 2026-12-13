@@ -1,7 +1,7 @@
 // «هوش لئون» chat tab, generic: a thread (kept in the synced state, last 200), a box with mic and send, «امروز چه کردم» on
 // top with an undo chip on every action. The app gives: S (state holder), run(text, history) → {say, ask, done, ops},
 // mic {state(), toggle()}, save/render/toast. Undo diffs stay on this device only (localStorage), never in sync.
-import { diff, revert } from "./undo.js?v=69";
+import { diff, revert } from "./undo.js?v=70";
 
 const UK = "grandleon.undo", KEEP = 200, SEND = 20;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -111,5 +111,5 @@ export function chatModule(ctx) {
   }
   const keepDraft = () => { const a = document.querySelector("form[data-ch=form] textarea"); if (a) draft = a.value; };
   bind();
-  return { page, send, file, keep, undo, todayCard, down, post, focus: setFocus, get focused() { return focus; }, get busy() { return busy; } };
+  return { page, send, file, keep, undo, canUndo, todayCard, down, post, focus: setFocus, get focused() { return focus; }, get busy() { return busy; } };
 }

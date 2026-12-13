@@ -7,8 +7,8 @@
 //  برنامه ورزشی: the day's session, or a rest-day view. Every exercise has one pill per set (log.sets[exId] = sets done,
 //    log.ex[exId] = all done); supersets are grouped. A set starts the rest timer: 90 s, 120 s after an exercise's last
 //    set (2 minutes between exercises), none inside a superset until its last move; +15 s or skip.
-import { today, addDays, faDay, weekday } from "./jdate.js?v=69";
-import { dayMetrics } from "./metrics.js?v=69";
+import { today, addDays, faDay, weekday } from "./jdate.js?v=70";
+import { dayMetrics } from "./metrics.js?v=70";
 
 const fa = n => Number(n).toLocaleString("fa-IR");
 const faT = t => String(t || "").replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);

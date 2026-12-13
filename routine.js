@@ -6,11 +6,11 @@
 // Data: S.routine = { title, sub, src: "own", at, prog?, days: [7 × {label, steps:[step]}] (index = Date.getDay()), over, extra,
 //   file?, log: {date: {done, ex, sets, menu, water, day?, skip?, moved?}} }
 // step: { id, h: "HH:MM" | "", t, detail, kind: step|meal|workout|water, ex: [{id, n, r, d, g, how}], menus: [[name, text]], water }
-import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=69";
-import { estimate } from "./food.js?v=69";
-import { dayMetrics } from "./metrics.js?v=69";
-import { planDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList } from "./plancore.js?v=69";
-import { fitModule, isSupp } from "./fitness.js?v=69";
+import { today, addDays, faDay, faFull, weekday } from "./jdate.js?v=70";
+import { estimate } from "./food.js?v=70";
+import { dayMetrics } from "./metrics.js?v=70";
+import { planDay, futureDay, SKIP_REASONS, SUPP_WHEN, SUPP_DAYS, clean, exList } from "./plancore.js?v=70";
+import { fitModule, isSupp } from "./fitness.js?v=70";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const fa = n => Number(n).toLocaleString("fa-IR");

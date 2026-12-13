@@ -4,10 +4,10 @@
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
 // v60 (owner via LEON CODER 2026-12-13): with an Arvan key in «تنظیمات» (ai.js) the same message goes straight to the API:
 // one tap → «در حال فکر…» → the same parse/apply → «برگردان» undoes it. No key → the copy-paste way above, unchanged.
-import { dimScore } from "./score.js?v=69";
-import { forCoach as metricsForCoach } from "./metrics.js?v=69";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=69";
-import { hasAi, askAi, thinking } from "./ai.js?v=69";
+import { dimScore } from "./score.js?v=70";
+import { forCoach as metricsForCoach } from "./metrics.js?v=70";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=70";
+import { hasAi, askAi, thinking } from "./ai.js?v=70";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -104,7 +104,8 @@ export function coachModule(ctx) {
   }
   // «اهداف» by the coach (owner 2026-12-05: «بخش هدف رو هم مربی باید پر کنه؛ اهداف باید ساده و مشخص باشن و برای هر بخش مدت زمان هم
   // تعیین کرده باشه»): one simple, measurable goal per dimension, each with its length in days and 3–5 steps with their own length
-  async function goGoals() {
+  async function goGoals() { return send(goalsText(), { big: true, label: "مربی هدف‌ها را می‌چیند…" }); }
+  function goalsText() {
     const ask = `الان می‌خواهم «اهداف» من را بچینی. برای هر بخش زندگی‌ام (بدن، ذهن، روان، کار، پول، روابط، معنا، محیط و تفریح) یک هدف بساز، از روی همین داده‌ها (ارزیابی، چشم‌انداز، آنالیز بدن، دوره‌ها، پروژه‌ها، پول، آدم‌ها).
 - هدف ساده و مشخص: یک جمله‌ی کوتاه، با عدد و خط پایان روشن، که بشود گفت رسیدم یا نه (مثلاً «۶ کیلو چربی کم کنم» نه «سالم‌تر شوم»). شدنی، نه رؤیایی.
 - days: مدت هدف به روز (۱۴ تا ۱۸۰)، به اندازه‌ی واقعی همان کار.
@@ -119,18 +120,31 @@ export function coachModule(ctx) {
 - اگر هدف یک بخش با یکی از «goals» فعلی من یکی است، id آن را در same بگذار تا همان به‌روز شود.
 - عدد یا چیزی از خودت نساز؛ اگر داده‌ی یک بخش کم است، هدف را کوچک و شروعی بگذار.
 شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","goals":[{"t":"","dim":"body|mind|psyche|work|money|people|meaning|life","why":"","days":60,"same":"","steps":[{"t":"","days":14,"check":{"m":"workouts","op":">=","v":12}}]}]}`;
-    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
-    return send(text, { big: true, label: "مربی هدف‌ها را می‌چیند…" });
+    return RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
   }
   // «چشم‌انداز مربی»: the coach reads the pace and says when each goal will be done and what to change
-  async function goVision() {
+  async function goVision() { return send(visionText(), { big: true, label: "مربی چشم‌انداز را می‌سنجد…" }); }
+  function visionText() {
     const ask = `الان «چشم‌انداز» من را بگو. از «outlook» (سرعت فعلی هر هدف و پیش‌بینی اپ) و «last7days» (خوراک، تمرین، خواب، آب) و آنالیز بدن:
 - برای هر هدف: با همین سرعت کی کامل می‌شود، سر موعد هست یا نه، و یک کار مشخص که سرعتش را بیشتر کند.
 - چیزهای پیش رو (آنالیز بدن ماهانه، پایان برنامه‌ها، گرفتن برنامه‌ی تازه ۵ روز قبل از پایان) را با تاریخ بگو.
 - عدد یا چیزی از خودت نساز؛ اگر داده کم است بگو چه چیزی را ثبت کنم.
 شکل جواب: پیام کوتاه فارسی، بعد یک بلوک \`\`\`json: {"brief":"","outlook":"چند خط کوتاه: هر هدف و تاریخ پیش‌بینی‌اش، و کارهای پیش رو"}`;
-    const text = RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
-    return send(text, { big: true, label: "مربی چشم‌انداز را می‌سنجد…" });
+    return RULES + "\n\n" + ask + "\n\nداده‌های من:\n" + JSON.stringify(data("morning"));
+  }
+  // stage 4 (runs.js): the same jobs without a tap, quietly (no toast); Opus for plans and vision, DeepSeek for the night review
+  async function auto(kind) {
+    if (!hasAi()) return null;
+    let text;
+    if (kind === "morning" || kind === "evening") {
+      if (kind === "morning") { S().coachDay = today(); planFor = today(); } else planFor = null;
+      text = RULES + "\n\n" + (kind === "evening" ? "الان شب است: روزم را مرور کن." : "الان صبح است: مأموریت‌های امروزم را بده.") + "\n\nداده‌های من:\n" + JSON.stringify(data(kind));
+    } else text = kind === "goals" ? goalsText() : visionText();
+    const o = parse(await askAi(text, { big: kind !== "evening", ms: 90000 }));
+    if (!o) throw new Error("جواب مربی خوانده نشد");
+    if (kind === "evening") delete o.quests;                 // the night review never replaces the day's quests
+    if (kind !== "goals") delete o.goals;
+    apply(o, true); return o;
   }
   function applyGoals(L) {
     const s = S(), t = today(); let n = 0;
@@ -183,7 +197,7 @@ export function coachModule(ctx) {
     let o = "", q = false; for (let i = 0; i < raw.length; i++) { const c = raw[i]; if (c === '"' && raw[i - 1] !== "\\") q = !q; o += q && c === "\n" ? "\\n" : q && c === "\r" ? "" : c; }
     try { return JSON.parse(o); } catch { return null; }
   }
-  function apply(o) {
+  function apply(o, quiet = false) {
     const y = ctx.sys.state(), t = today(), C = y.cands || [];
     if (o.quests && o.quests.length) {
       const kept = y.q.filter(q => q.done || q.pen);
@@ -199,7 +213,7 @@ export function coachModule(ctx) {
     if (o.outlook) S().outlook = { day: t, text: String(o.outlook) };
     const ng = Array.isArray(o.goals) ? applyGoals(o.goals) : 0;
     let planned = 0; if (Array.isArray(o.plan) && o.plan.length) planned = ctx.planner.applyCoach(o.plan, planFor || undefined);
-    y.briefDay = t; ctx.save(); ctx.render(); ctx.toast(o.outlook && !ng ? "چشم‌انداز مربی ثبت شد" : ng ? `هدف‌های مربی ثبت شد: ${ng.toLocaleString("fa-IR")} هدف با مدت و قدم‌ها` : planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
+    y.briefDay = t; ctx.save(); ctx.render(); if (quiet) return { goals: ng, planned }; ctx.toast(o.outlook && !ng ? "چشم‌انداز مربی ثبت شد" : ng ? `هدف‌های مربی ثبت شد: ${ng.toLocaleString("fa-IR")} هدف با مدت و قدم‌ها` : planned ? `برنامه‌ی مربی ثبت شد: ${planned.toLocaleString("fa-IR")} کار با ساعت` : o.quests && o.quests.length ? "مأموریت‌های مربی وارد شد" : "مرور مربی ثبت شد");
   }
   function paste() {
     ctx.sheet(`<h3>جواب مربی</h3><p class="hint">جواب Claude را کامل کپی کن و اینجا بگذار.</p><textarea name="r" rows="9" dir="auto" placeholder="اینجا paste کن"></textarea>`, f => {
@@ -207,5 +221,5 @@ export function coachModule(ctx) {
     });
     navigator.clipboard && navigator.clipboard.readText && navigator.clipboard.readText().then(v => { const a = document.querySelector("#sheet textarea[name=r]"); if (a && v && v.includes("{")) a.value = v; }).catch(() => {});
   }
-  return { go, goPlan, goGoals, goVision, paste, parse, apply, quick, send, applyGoals };
+  return { go, goPlan, goGoals, goVision, auto, paste, parse, apply, quick, send, applyGoals };
 }
