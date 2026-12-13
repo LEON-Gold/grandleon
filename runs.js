@@ -5,8 +5,8 @@
 //   evening  the night review, once from 21:00; one-off tasks of today not done move to tomorrow (no AI)       DeepSeek
 // At most 4 calls a day. Every job is kept like a chat action (chat.keep, by "auto"): a line in «مربی» and on home
 // («مربی امروز این کارها را کرد»), each with «برگردان». Nothing here moves money, sends anything or hard-deletes.
-import { today, addDays, daysBetween } from "./jdate.js?v=72";
-import { hasAi } from "./ai.js?v=72";
+import { today, addDays, daysBetween } from "./jdate.js?v=73";
+import { hasAi } from "./ai.js?v=73";
 
 const CAP = 4;
 const LABEL = { vision: "چشم‌انداز را تازه کرد", morning: "مأموریت‌ها و برنامه‌ی امروز را چید", goals: "هدف‌ها را تازه کرد", evening: "روزت را مرور کرد" };

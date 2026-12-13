@@ -4,36 +4,36 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=72";
-import { partsModule, PARTS } from "./parts.js?v=72";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=72";
-import { systemModule, TARGET } from "./system.js?v=72";
-import { coachModule } from "./coach.js?v=72";
-import { visionModule } from "./vision.js?v=72";
-import { syncModule, stamp, body as syncBody } from "./sync.js?v=72";
-import { assessModule } from "./assess.js?v=72";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=72";
-import { pushModule } from "./push.js?v=72";
-import { overviewModule } from "./overview.js?v=72";
-import { routineModule } from "./routine.js?v=72";
-import { inbodyModule } from "./inbody.js?v=72";
-import { calendarModule } from "./calendar.js?v=72";
-import { autoGoals, checkLine } from "./autogoal.js?v=72";
-import { plannerModule } from "./planner.js?v=72";
-import { lockModule } from "./lock.js?v=72";
-import { autoModule } from "./auto.js?v=72";
-import { voiceModule } from "./voice.js?v=72";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=72";
-import { agentModule } from "./agent.js?v=72";
-import { chatModule } from "./chat.js?v=72";
-import { runsModule } from "./runs.js?v=72";
-import { nativeModule } from "./native.js?v=72";
-import { filesModule } from "./files.js?v=72";
-import { insightModule } from "./insight.js?v=72";
-import { therapistModule, CARD } from "./therapist.js?v=72";
-import { learnModule } from "./learn.js?v=72";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=72";
-import { glassModule } from "./glass.js?v=72";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=73";
+import { partsModule, PARTS } from "./parts.js?v=73";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=73";
+import { systemModule, TARGET } from "./system.js?v=73";
+import { coachModule } from "./coach.js?v=73";
+import { visionModule } from "./vision.js?v=73";
+import { syncModule, stamp, body as syncBody } from "./sync.js?v=73";
+import { assessModule } from "./assess.js?v=73";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=73";
+import { pushModule } from "./push.js?v=73";
+import { overviewModule } from "./overview.js?v=73";
+import { routineModule } from "./routine.js?v=73";
+import { inbodyModule } from "./inbody.js?v=73";
+import { calendarModule } from "./calendar.js?v=73";
+import { autoGoals, checkLine } from "./autogoal.js?v=73";
+import { plannerModule } from "./planner.js?v=73";
+import { lockModule } from "./lock.js?v=73";
+import { autoModule } from "./auto.js?v=73";
+import { voiceModule } from "./voice.js?v=73";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=73";
+import { agentModule } from "./agent.js?v=73";
+import { chatModule } from "./chat.js?v=73";
+import { runsModule } from "./runs.js?v=73";
+import { nativeModule } from "./native.js?v=73";
+import { filesModule } from "./files.js?v=73";
+import { insightModule } from "./insight.js?v=73";
+import { therapistModule, CARD } from "./therapist.js?v=73";
+import { learnModule } from "./learn.js?v=73";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=73";
+import { glassModule } from "./glass.js?v=73";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -95,7 +95,7 @@ function load() {
 }
 // every save marks the time of a real change and asks sync to push it (sync.js)
 // v69: each changed spot also gets a time stamp in S._ts, so two devices' edits merge per field (sync.js merge3)
-const APP_V = 72;
+const APP_V = 73;
 let lastJ = "", prevS = null;
 const save = () => {
   const j = JSON.stringify(syncBody(S));
@@ -325,8 +325,8 @@ function intake() {
 function syncCard() {
   const st = sync.status(), when = st.at ? new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(new Date(st.at)) : "";
   return `<div class="synccard"><div class="lv"><span><i id="syncdot" data-s="${st.state}"></i> همگام‌سازی دستگاه‌ها</span><b>${st.on ? (st.state === "err" ? "خطا" : "روشن") : "خاموش"}</b></div>
-    ${st.on ? `<small class="hint">${st.err ? esc(st.err) : when ? "آخرین همگام‌سازی " + when : "در حال همگام‌سازی…"}</small><div class="two"><button class="add" data-act="syncnow">الان همگام کن</button><button class="add" data-act="syncoff">قطع در این دستگاه</button></div>`
-      : `<button class="add" data-act="syncon">وصل کردن این دستگاه</button>`}</div>`;
+    ${st.on ? `<small class="hint">${st.err ? esc(st.err) : when ? "آخرین همگام‌سازی " + when : "در حال همگام‌سازی…"}</small><div class="two"><button class="add" data-act="syncnow">الان همگام کن</button><button class="add" data-act="syncoff">قطع در این دستگاه</button></div>` : ""}
+    ${st.server ? "" : `<button class="add" data-act="syncon">ورود به سرور</button>`}</div>`;
 }
 
 // «بدن» has its own parts (body.js); the other dimensions get theirs the same way, one by one
@@ -570,8 +570,18 @@ document.addEventListener("click", e => {
   if (a === "catw") ov.weights();
   if (a === "assess") { assessOn = true; assess.start(0); render(); top(); }
   if (a === "assessres") { assessOn = true; assess.showResult(); render(); top(); }
-  if (a === "syncon") sheet(`<h3>وصل کردن این دستگاه</h3><p class="hint">کلید گیت‌هاب مخزن «grandleon-data» را اینجا بگذار. کلید فقط روی همین دستگاه می‌ماند. اولین دستگاهی که وصل می‌شود اطلاعاتش را می‌فرستد؛ بقیه همان را می‌گیرند.</p><input name="t" dir="ltr" autocomplete="off" placeholder="github_pat_…">`, null, f => {
-    sync.connect(f.get("t")).then(e => { toast(e || "این دستگاه وصل شد"); render(); }); });
+  // v73: our own server instead of a GitHub key; username + password once per device (sync.js login)
+  if (a === "syncon") {
+    const form = (first, u = "") => sheet(`<h3>${first ? "ساختن حساب سرور" : "ورود به سرور"}</h3><p class="hint">${first ? "اولین بار است: نام کاربری و رمزی بگذار که یادت بماند. دستگاه‌های دیگر با همین وارد می‌شوند." : "یک بار در هر دستگاه. رمز روی دستگاه نمی‌ماند؛ فقط یک کلید ورود برای همین دستگاه."}</p>
+      <label>نام کاربری</label><input name="u" dir="ltr" autocomplete="username" autocapitalize="off" value="${esc(u)}">
+      <label>رمز</label><input name="p" type="password" dir="ltr" autocomplete="${first ? "new-password" : "current-password"}">
+      ${first ? `<label>تکرار رمز</label><input name="p2" type="password" dir="ltr" autocomplete="new-password">` : ""}`, null, f => {
+      const u2 = f.get("u"), wait = thinking("در حال ورود…");
+      sync.login(u2, f.get("p"), first ? f.get("p2") : undefined).then(e => { wait();
+        if (e === "first") return form(true, u2);
+        toast(e || "این دستگاه وارد شد و همگام است"); render(); }); });
+    form(false);
+  }
   if (a === "syncnow") sync.run().then(() => { render(); toast(sync.status().err || "همگام شد"); });
   if (a === "syncoff" && confirm("همگام‌سازی در این دستگاه قطع شود؟ اطلاعات روی دستگاه می‌ماند.")) { sync.disconnect(); render(); }
   if (a === "backup") { const code = "GL1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
