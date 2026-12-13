@@ -2,8 +2,8 @@
 // ring and half-ring gauges, slim bars with one lit bar, KPI tile with a sparkline, a segmented «done» bar, a message list).
 // The owner chose black + gold (2026-12-13): html[data-skin="gold"] switches the glass styles in app.css on.
 // Widgets only read state; every number comes from recorded data (a missing value shows «–», never an invented one).
-import { dimScore } from "./score.js?v=67";
-import { today, g2j, MONTHS } from "./jdate.js?v=67";
+import { dimScore } from "./score.js?v=69";
+import { today, g2j, MONTHS, faDay, daysBetween } from "./jdate.js?v=69";
 
 document.documentElement.dataset.skin = "gold";
 
@@ -97,5 +97,36 @@ export function glassModule(ctx) {
   // one dimension: a half-ring for its score
   const dim = k => { const v = fin(k); return `<section class="card gl g-dimhead" style="--c:${cv(k)}"><div class="g-semiw">${semi(v ? v * 10 : null, 168)}<b class="num">${v ? fa(v) : "–"}<small>/۱۰</small></b><small>نمره‌ی امروز</small></div></section>`; };
 
-  return { home, progress, dim, kpi, gauges };
+  // «اهداف» (owner 2026-12-14: «خیلی شلوغه»): one card per goal (ring, days left, pace, the next step); all steps, the
+  // add form and the vision extras («پیش رو», the week, the coach buttons) folded; nothing removed
+  const folds = new Set();
+  document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.fold) d.open ? folds.add(d.dataset.fold) : folds.delete(d.dataset.fold); }, true);
+  const fold = (id, sum, body) => `<details class="g-fold" data-fold="${id}"${folds.has(id) ? " open" : ""}><summary>${sum}</summary><div class="g-foldin">${body}</div></details>`;
+  const pctOf = g => g.steps.length ? Math.round(g.steps.filter(z => z.ok).length / g.steps.length * 100) : 0;
+  function goalCard(g, F) {
+    const p = pctOf(g), f = F[g.id], left = g.end ? daysBetween(today(), g.end) : null, done = g.steps.length && g.steps.every(z => z.ok), nx = g.steps.find(z => !z.ok);
+    const sub = [`<span class="g-dimn">${DIMS[g.s] ? DIMS[g.s][0] : ""}</span>`, done ? "کامل شد" : left !== null ? (left >= 0 ? `${fa(left)} روز مانده` : "زمانش گذشته") : g.when ? "تا " + esc(g.when) : ""].filter(Boolean).join(" · ");
+    const pace = !f ? "" : f.eta ? `<small class="g-pace ${f.late > 0 ? "bad" : "good"}">با این سرعت ${faDay(f.eta)}${f.late > 0 ? ` · ${fa(f.late)} روز دیر` : f.late !== null ? " · سر موعد" : ""}</small>`
+      : `<small class="g-pace">${f.unknown ? "برای پیش‌بینی هنوز داده کم است" : "قدم‌های باقی‌مانده دستی‌اند"}</small>`;
+    const ok = g.steps.filter(z => z.ok).length;
+    return `<section class="card gl g-goal goal" style="--c:${cv(g.s)}"><div class="g-gtop">${ring(p, fa(p) + "٪")}<div class="g-gt"><b>${esc(g.t)}</b><small>${sub}</small>${pace}</div></div>
+      ${nx ? `<div class="g-next"><small>قدم بعدی</small><ul class="steps">${ctx.stepLi(g, nx)}</ul></div>` : g.steps.length ? "" : `<p class="hint">این هدف هنوز قدمی ندارد.</p>`}
+      ${fold("g:" + g.id, g.steps.length ? `همه‌ی قدم‌ها (${fa(ok)} از ${fa(g.steps.length)}) و افزودن قدم` : "افزودن قدم", `${g.why ? `<small class="gwhy">${esc(g.why)}</small>` : ""}${ctx.stepsOf(g)}`)}</section>`;
+  }
+  function goals() {
+    const s = S(), G = s.goals || [], F = Object.fromEntries(ctx.vision.goals().map(x => [x.g.id, x])), o = s.outlook;
+    const open = G.filter(g => !g.steps.length || g.steps.some(z => !z.ok)), fin = G.filter(g => g.steps.length && g.steps.every(z => z.ok));
+    const late = Object.values(F).filter(x => x.late > 0).length, avg = open.length ? Math.round(open.reduce((a, g) => a + pctOf(g), 0) / open.length) : null;
+    return `<h1 class="ptitle">اهداف</h1>
+      ${G.length ? `<div class="g-chips g-top"><span class="g-chip"><b class="num">${fa(open.length)}</b> هدف فعال</span>${avg !== null ? `<span class="g-chip">میانگین <b class="num">${fa(avg)}٪</b></span>` : ""}${late ? `<span class="g-chip bad"><b class="num">${fa(late)}</b> هدف دیر</span>` : ""}${fin.length ? `<span class="g-chip"><b class="num">${fa(fin.length)}</b> تمام‌شده</span>` : ""}</div>` : ""}
+      <div class="g-wrap">
+        ${o && o.text ? `<section class="card gl g-msgs"><div class="g-msg"><span class="g-av" aria-hidden="true">م</span><div><div class="g-mh"><b>حرف مربی</b><small>${o.day ? faDay(o.day) : ""}</small></div><p>${esc(o.text)}</p></div></div></section>` : ""}
+        ${open.map(g => goalCard(g, F)).join("") || `<section class="card gl"><div class="empty">هدف بزرگت را بنویس و به قدم‌های کوچک بشکن.</div></section>`}
+        ${fin.length ? `<section class="card gl">${fold("fin", `هدف‌های تمام‌شده (${fa(fin.length)})`, fin.map(g => goalCard(g, F)).join(""))}</section>` : ""}
+      </div>
+      <div class="g-foot"><button class="btn" data-coach="goGoals">مربی هدف‌ها را بچیند</button><button class="g-ghost" data-act="newg">+ هدف تازه</button></div>
+      <section class="card gl g-morec">${fold("more", "بیشتر: پیش رو، هفته‌ی اخیر، چشم‌انداز، وارد کردن جواب", ctx.vision.card(true))}</section>`;
+  }
+
+  return { home, progress, dim, kpi, gauges, goals };
 }

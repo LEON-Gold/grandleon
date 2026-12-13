@@ -1,9 +1,7 @@
-// «روتین من» itself, moved in (owner 2026-12-05: «یه پکیج کامل از روتین من، انگار اصلاً خود روتین من رو منتقل کردی تو این»).
-// The plan is kept raw, exactly as «روتین من» has it (S.routine.gym), and every date is built with its own rules: the
-// week's day (or the one picked for that date), the training / rest day steps (byDay, or steps filtered by on/when),
-// a skipped gym day (the session moved to another date), the workout list with warm-up and cool-down and the same
-// exercise keys (so its ticks come over 1:1), the menus (the person's own, the plan's, else the defaults).
-// Text from the plan that is HTML (info, cheat-day note) is cleaned before it is shown.
+// The day engine of Grand Leon's own program (S.routine.prog): every date is built from the plan's rules: the week's
+// day (or the one picked for that date), the training / rest day steps (byDay, or steps filtered by on/when), a skipped
+// training day (the session moved to another date), the workout list with warm-up and cool-down, and the menus (the
+// program's own, else the defaults). Text that is HTML (the guide, the free-meal note) is cleaned before it is shown.
 export const DEFAULT_MENUS = {
   breakfast: [["نان و پنیر و گردو", "نان سنگک ۱ کف دست، پنیر کم‌چرب ۳۰ گرم، گردو ۲ عدد، گوجه و خیار", "d"], ["املت", "تخم‌مرغ ۲ عدد، گوجه و پیاز، نان سنگک نصف کف دست", "e"], ["اوت‌میل", "جو دوسر پرک ۴ قاشق، شیر کم‌چرب ۱ لیوان، ۱ واحد میوه، دارچین", "d"], ["ماست یونانی و میوه", "ماست پروتئینی ۱۵۰ گرم، ۱ واحد میوه، ۱ قاشق چای‌خوری عسل، ۱ واحد مغز", "d"], ["نون و کره بادام‌زمینی", "نان تست ۱ عدد، کره بادام‌زمینی ۱ قاشق، موز نصف", ""]],
   msnack: [["میوه و مغز", "۱ واحد میوه + ۱ واحد مغزیجات", ""], ["ماست و خیار", "ماست کم‌چرب ۱ کاسه کوچک، خیار", "d"]],
@@ -41,8 +39,8 @@ export function dayKey(p, iso, rec) {
   return rec && rec.day != null && (p.dayKeys || []).some(d => String(d[0]) === String(rec.day)) ? String(rec.day) : def;
 }
 export const labelOf = (p, k) => { const d = (p.dayKeys || []).find(x => String(x[0]) === String(k)); return d ? d[1] + (d[2] ? " · " + d[2] : "") : ""; };
-// a date of the plan, as steps in this app's shape (ids = «روتین من»'s, so ticks match)
-export function gymDay(G, iso, rec) {
+// a date of the plan, as steps in this app's shape (step and exercise ids stay stable, so the day's ticks match)
+export function planDay(G, iso, rec) {
   const p = G.plan, k = dayKey(p, iso, rec);
   let steps = stepsOf(p, k, iso);
   if (rec && rec.skip && p.byDay) steps = steps.filter(s => !s.workout && !["go", "pre", "post"].includes(s.id));

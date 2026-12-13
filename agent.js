@@ -2,8 +2,8 @@
 // half). Owner 2026-12-13: «مدیریت این برنامه باید دست اون هوش مصنوعی باشه»: one sentence («دوره جامع فروش دکتر علوی از
 // ۲شنبه ساعت ۳ تا ۸ شب شروع میشه به مدت ۱ ماه هفته‌ای ۱ جلسه») → the right thing in the right place, through the same data
 // the app's own forms write (so the planner, the home timeline, reminders and free time all see it), with one undo.
-import { makeRunner, isDate, isTime, hhmm, isNum } from "./runner.js?v=67";
-import { today, addDays, faFull, weekday, qOn } from "./jdate.js?v=67";
+import { makeRunner, isDate, isTime, hhmm, isNum } from "./runner.js?v=69";
+import { today, addDays, faFull, weekday, qOn } from "./jdate.js?v=69";
 
 const DIMS = ["body", "mind", "psyche", "work", "money", "people", "meaning", "life"];
 const WD = { "یکشنبه": 0, "دوشنبه": 1, "سه‌شنبه": 2, "سه شنبه": 2, "چهارشنبه": 3, "پنجشنبه": 4, "پنج‌شنبه": 4, "جمعه": 5, "شنبه": 6 };
@@ -41,6 +41,7 @@ export function agentModule(ctx) {
     const ag = [t, addDays(t, 1)].flatMap(d => ctx.planner.agenda(d).filter(x => x.src !== "m" && x.src !== "e").map(x => ({ id: x.id, t: x.t, date: d, time: x.time || "", dur: x.dur || "", src: x.src })));
     const C = items("mind.courses");
     return {
+      about: ctx.about ? ctx.about() : [], // what it has learned about him (learn.js)
       today: t, now: String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"), todayFa: faFull(t) + "، " + weekday(t),
       days: d21.map(d => d + " " + WDN[new Date(d + "T12:00").getDay()]),
       agendaTodayTomorrow: ag,

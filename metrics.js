@@ -1,8 +1,8 @@
 // Each day in numbers, for the coach and the outlook (owner 2026-12-05: «تخمین و محاسبه‌ی تمام موارد رژیم… همین‌طور برای ورزش
 // و باقی موارد هم که معیارهای خودش رو داره»): what was eaten (estimated calories, protein, carbs, fat, from food.js) next to
 // what the plan gives that day, the training done (sets, minutes, estimated calories burned), water, sleep, focus and spending.
-import { estimate, add, zero, exercise } from "./food.js?v=67";
-import { today, addDays } from "./jdate.js?v=67";
+import { estimate, add, zero, exercise } from "./food.js?v=69";
+import { today, addDays } from "./jdate.js?v=69";
 
 const hrs = n => { const m = t => { const [h, x] = String(t).split(":").map(Number); return h * 60 + (x || 0); }; let d = m(n.wake) - m(n.bed); if (d <= 0) d += 1440; return Math.round(d / 6) / 10; };
 const activeOn = (plans, d) => (plans || []).filter(p => p.start <= d && (!p.end || d <= p.end)).sort((a, b) => b.start.localeCompare(a.start))[0];
@@ -52,7 +52,7 @@ export function lastDays(S, routine, n = 7) {
 
 // for the coach: short and readable
 export function forCoach(S, routine) {
-  const W = lastDays(S, routine, 7), G = (S.routine && S.routine.gym) || {};
+  const W = lastDays(S, routine, 7), G = (S.routine && S.routine.prog) || {};
   return {
     note: "همه‌ی عددهای خوراک و کالری تخمینی‌اند (از متن وعده‌ها، با جدول غذاهای رایج)؛ notCounted یعنی آن قلم در جدول نبود.",
     dietTargetKcal: G.kcal || "", weightKg: weightNow(S),

@@ -5,9 +5,9 @@
 //     against the goal's own end date (the app's arithmetic; the coach's own words come back through «وارد کن»: S.outlook)
 //  2. what is ahead: the monthly InBody (30 days after the last), each diet / workout plan's last day, and 5 days before it
 //     «برنامه‌ی تازه بگیر» (making a plan takes 5 days). planner.agenda() puts them on their dates; a missed one stays on today.
-import { CHECKS, measure } from "./autogoal.js?v=67";
-import { lastDays } from "./metrics.js?v=67";
-import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=67";
+import { CHECKS, measure } from "./autogoal.js?v=69";
+import { lastDays } from "./metrics.js?v=69";
+import { today, addDays, daysBetween, faFull, faDay, weekday } from "./jdate.js?v=69";
 
 const PREP = 5, INBODY = 30;
 const fa = n => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 1 });
@@ -81,11 +81,12 @@ export function visionModule(ctx) {
   const noEnd = () => ["diet", "workout"].flatMap(k => (S().body[k].plans || []).filter(p => !p.end && (p.start <= today())).map(p => ({ k, p })));
 
   // ---- the section on «اهداف» ----
-  function card() {
+  // more = true: only what is not on the goal cards (glass.js «اهداف» folds this behind «بیشتر»)
+  function card(more = false) {
     const s = S(), t = today(), G = goals(), A = ahead().filter(x => !x.ok && x.d <= addDays(t, 45)), W = lastDays(s, ctx.routine, 7).avg, NE = noEnd(), o = s.outlook;
     const when = d => { const n = daysBetween(t, d); return n < 0 ? `${fa(-n)} روز گذشته` : n === 0 ? "امروز" : n === 1 ? "فردا" : `${fa(n)} روز دیگر`; };
-    return `<section class="card vis"><div class="ch"><h2>چشم‌انداز مربی</h2><small class="eyebrow">با سرعت فعلی</small></div>
-      ${G.length ? G.map(x => `<div class="vg"><div class="vh"><b>${esc(x.g.t)}</b><span class="num">${fa(x.pct)}٪</span></div>
+    return `<section class="card vis">${more ? "" : `<div class="ch"><h2>چشم‌انداز مربی</h2><small class="eyebrow">با سرعت فعلی</small></div>`}
+      ${more ? "" : G.length ? G.map(x => `<div class="vg"><div class="vh"><b>${esc(x.g.t)}</b><span class="num">${fa(x.pct)}٪</span></div>
         <small class="${x.late > 0 ? "bad" : x.eta ? "good" : ""}">${x.eta ? `با این سرعت ${faFull(x.eta)} کامل می‌شود (${when(x.eta)})${x.late > 0 ? ` · ${fa(x.late)} روز دیرتر از موعد` : x.late !== null ? " · سر موعد" : ""}` : x.unknown ? "برای پیش‌بینی هنوز داده کم است" : "قدم‌های باقی‌مانده دستی‌اند"}${x.byHand && x.eta ? ` · ${fa(x.byHand)} قدم دستی` : ""}</small>
         ${x.steps.filter(y => !y.z.ok && y.p).map(y => `<div class="vs"><span>${esc(y.z.t)}</span><small>${y.p.eta ? faDay(y.p.eta) : "–"}${y.p.why ? " · " + esc(y.p.why) : ""}</small></div>`).join("")}</div>`).join("")
         : `<p class="hint">هنوز هدف بازی نداری. از «مربی هدف‌ها را بچیند» شروع کن.</p>`}
@@ -93,9 +94,9 @@ export function visionModule(ctx) {
       ${A.map(x => `<div class="va${x.d < t ? " late" : ""}"><b class="num">${x.d < t ? "عقب" : faDay(x.d)}</b><span>${esc(x.t)}<small>${when(x.d)}${x.hint ? " · " + esc(x.hint) : ""}</small></span></div>`).join("") || `<p class="hint">تا ۴۵ روز آینده چیزی نیست.</p>`}
       ${NE.map(({ k, p }) => `<button class="add" data-go="body:${k}">برنامه‌ی ${KIND[k]} «${esc(p.title)}» تاریخ پایان ندارد؛ وارد کن تا تقویم یادت بیندازد ›</button>`).join("")}
       <h3>هفته‌ی اخیر <small>تخمینی</small></h3>
-      <div class="vw"><div><b class="num">${W.kcal ? fa(Math.round(W.kcal)) : "–"}</b><small>کالری در روز${(s.routine && s.routine.gym && +s.routine.gym.kcal) ? ` از ${fa(+s.routine.gym.kcal)} هدف` : W.planKcal ? ` از ≈ ${fa(Math.round(W.planKcal))}` : ""}</small></div><div><b class="num">${W.protein ? fa(Math.round(W.protein)) : "–"}</b><small>گرم پروتئین</small></div>
+      <div class="vw"><div><b class="num">${W.kcal ? fa(Math.round(W.kcal)) : "–"}</b><small>کالری در روز${(s.routine && s.routine.prog && +s.routine.prog.kcal) ? ` از ${fa(+s.routine.prog.kcal)} هدف` : W.planKcal ? ` از ≈ ${fa(Math.round(W.planKcal))}` : ""}</small></div><div><b class="num">${W.protein ? fa(Math.round(W.protein)) : "–"}</b><small>گرم پروتئین</small></div>
         <div><b class="num">${W.workoutMin ? fa(Math.round(W.workoutMin)) : "–"}</b><small>دقیقه تمرین${W.kcalBurned ? ` · ${fa(Math.round(W.kcalBurned))} کالری` : ""}</small></div><div><b class="num">${W.sleepH ? fa(W.sleepH) : "–"}</b><small>ساعت خواب</small></div></div>
-      ${o && o.text ? `<div class="vo"><small>حرف مربی · ${faFull(o.day)}</small><p>${esc(o.text)}</p></div>` : ""}
+      ${o && o.text && !more ? `<div class="vo"><small>حرف مربی · ${faFull(o.day)}</small><p>${esc(o.text)}</p></div>` : ""}
       <div class="two vbtn"><button class="btn" data-coach="goVision">از مربی چشم‌انداز بگیر</button><button class="btn ghost" data-coach="paste">وارد کردن جواب مربی</button></div></section>`;
   }
   // for the coach

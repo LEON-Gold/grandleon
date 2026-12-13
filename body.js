@@ -1,11 +1,12 @@
-// «بدن» in detail (owner, 2026-12-05): three parts, each its own page.
-//  رژیم: the monthly plan the coach writes, with start and end dates; read from the coach's PDF (or pasted text) into meals,
+// «بدن» in detail (owner, 2026-12-05): three parts, each its own page. With a routine program, «تغذیه» and «برنامه ورزشی»
+// open the day pages of fitness.js; the plan list below (dates, PDF, editing) stays here («برنامه‌ها و PDF»).
+//  تغذیه: the monthly plan the coach writes, with start and end dates; read from the coach's PDF (or pasted text) into meals,
 //        reviewed by the owner, then ticked off item by item each day.
-//  ورزش: the training programme the same way (days → exercises with sets × reps), each session ticked off by date.
+//  برنامه ورزشی: the training programme the same way (days → exercises with sets × reps), each session ticked off by date.
 //  خواب: target bed and wake times, each night logged (bed, wake, how it felt), an alarm on the phone through a Shortcut
 //        (iPhone) or the clock app (Android), and the bedtime as a daily event in the phone's calendar (.ics).
 // Data: S.body = { diet: {plans, days}, workout: {plans, days}, sleep: {bed, wake, nights} } (see blank()).
-import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=67";
+import { today, addDays, daysBetween, faDay, faFull, weekday, jPicker, readJ } from "./jdate.js?v=69";
 
 export const blank = () => ({ diet: { plans: [], days: {} }, workout: { plans: [], days: {} }, sleep: { bed: "23:30", wake: "07:00", nights: {} } });
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -93,15 +94,15 @@ export function bodyModule(ctx) {
     const dPct = dp ? Math.round(done("diet").length / Math.max(1, count(dp)) * 100) : 0;
     const left = p => p && p.end ? daysBetween(today(), p.end) : null;
     return `<div class="subs">
-      <button class="sub" data-sub="diet" style="--c:var(--d-body)"><b>رژیم</b><small>${dp ? `${esc(dp.title)} · امروز ${fa(dPct)}٪${left(dp) !== null ? " · " + fa(left(dp)) + " روز مانده" : ""}` : "برنامه‌ای ثبت نشده"}</small><i>›</i></button>
-      <button class="sub" data-sub="workout" style="--c:var(--d-body)"><b>ورزش</b><small>${wp ? `${esc(wp.title)} · ${B().workout.days[today()] ? "امروز تمرین ثبت شد" : "امروز هنوز نه"}` : "برنامه‌ای ثبت نشده"}</small><i>›</i></button>
+      <button class="sub" data-sub="diet" style="--c:var(--d-body)"><b>تغذیه</b><small>${dp ? `${esc(dp.title)} · امروز ${fa(dPct)}٪${left(dp) !== null ? " · " + fa(left(dp)) + " روز مانده" : ""}` : "برنامه‌ای ثبت نشده"}</small><i>›</i></button>
+      <button class="sub" data-sub="workout" style="--c:var(--d-body)"><b>برنامه ورزشی</b><small>${wp ? `${esc(wp.title)} · ${B().workout.days[today()] ? "امروز تمرین ثبت شد" : "امروز هنوز نه"}` : "برنامه‌ای ثبت نشده"}</small><i>›</i></button>
       <button class="sub" data-sub="sleep" style="--c:var(--d-body)"><b>خواب</b><small>${n ? `دیشب ${fa(hours(n))} ساعت` : `هدف: ${fa0(sl.bed)} تا ${fa0(sl.wake)}`}</small><i>›</i></button>
     </div>`;
   }
 
   // ---- رژیم / ورزش: the active plan, today's ticks, the last 30 days, every plan ----
   function planPage(kind) {
-    const K = B()[kind], p = active(K.plans), name = kind === "diet" ? "رژیم" : "ورزش";
+    const K = B()[kind], p = active(K.plans), name = kind === "diet" ? "تغذیه" : "برنامه ورزشی";
     const all = K.plans.slice().sort((a, b) => b.start.localeCompare(a.start));
     let body = "";
     if (!p) body = `<section class="card empty">${all.length ? "امروز هیچ برنامه‌ای فعال نیست." : `هنوز برنامه‌ی ${name} نداری.`}<br>PDF مربی را بده یا متنش را بچسبان.</section>`;
@@ -139,7 +140,7 @@ export function bodyModule(ctx) {
 
   // ---- the plan editor (new, from a PDF, or editing one) ----
   function editor(kind, p, text, title) {
-    const name = kind === "diet" ? "رژیم" : "ورزش";
+    const name = kind === "diet" ? "تغذیه" : "برنامه ورزشی";
     ctx.sheet(`<h3>${p ? "ویرایش" : "برنامه‌ی تازه‌ی"} ${name}</h3>
       <label>اسم برنامه</label><input name="title" required value="${esc(p ? p.title : title || name + " " + faDay(today()))}">
       <label>مربی (اختیاری)</label><input name="coach" value="${esc(p ? p.coach : "")}">

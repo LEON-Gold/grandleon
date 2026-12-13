@@ -1101,3 +1101,26 @@ html[data-skin] .dhead .big { display: none; }
 .gl { animation: gl-zoom 620ms var(--ease) both; } .g-wrap > .gl:nth-child(2) { animation-delay: 60ms; } .g-wrap > .gl:nth-child(3) { animation-delay: 120ms; } .g-wrap > .gl:nth-child(n+4) { animation-delay: 180ms; }
 @keyframes gl-zoom { from { opacity: 0; transform: scale(.965); } }
 @media (prefers-reduced-motion: reduce) { .gl, .g-ring .fg, .g-semi .fg, .g-bars .b i, .g-segs i.on { animation: none; } }
+
+/* v69 «اهداف» tidy (glass.js goals): one card per goal, the rest folded */
+.g-top { margin: 0 0 12px; } .g-chip.bad b { color: #D4827C; }
+.g-goal { margin: 0; }
+.g-gtop { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: center; }
+.g-gt b { display: block; font-size: calc(var(--k) * 1.05); font-weight: 700; line-height: 1.5; }
+.g-gt small { display: block; color: var(--mute); font-size: calc(var(--k) * .74); line-height: 1.8; }
+.g-dimn { color: var(--c); } .g-pace.bad { color: #D4827C !important; } .g-pace.good { color: #8DB59B !important; }
+.g-next { margin-top: 14px; padding: 10px 12px 12px; border-radius: 16px; background: var(--gl-track); border: 1px solid var(--gl-edge); }
+.g-next > small { display: block; color: var(--mute); font-size: calc(var(--k) * .7); }
+.g-next .steps { margin: 4px 0 0; } .g-next .steps li { min-height: 44px; font-weight: 600; } .g-next .steps li .box { width: 24px; height: 24px; border-color: var(--accent); }
+.g-fold { margin-top: 6px; border-top: 1px solid var(--line); }
+.g-fold > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--mute); font-size: calc(var(--k) * .78); }
+.g-fold > summary::-webkit-details-marker { display: none; }
+.g-fold > summary::after { content: ""; width: 8px; height: 8px; border-left: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform var(--t-fast) var(--ease); flex: none; margin-top: -4px; }
+.g-fold[open] > summary::after { transform: rotate(135deg); margin-top: 4px; }
+.g-fold[open] > .g-foldin { animation: gl-fade 260ms var(--ease) both; }
+.g-foldin .gwhy { display: block; color: var(--mute); margin-bottom: 4px; }
+.g-morec .g-fold, .g-wrap > .card > .g-fold:first-child { margin-top: 0; border-top: 0; }
+.g-morec { margin-top: 12px; padding-block: 4px; } .g-morec .card.vis { background: none; border: 0; box-shadow: none; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.g-foot { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; } .g-foot .btn { min-height: 48px; border-radius: 999px; margin: 0; }
+.g-ghost { min-height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--gl-edge); background: var(--card); color: var(--text); cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.g-msgs > .g-msg:first-child { border-top: 0; padding-top: 0; }

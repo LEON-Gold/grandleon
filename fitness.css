@@ -1,0 +1,50 @@
+/* «تغذیه» and «برنامه ورزشی» (fitness.js): the routine page look (.gymv) plus set pills, the rest timer, the week list
+   and the rest-day card; frosted like the rest of the gold glass skin. 390 px first. */
+.fit { padding-bottom: 96px; }
+.fit .fsum { display: grid; gap: 10px; }
+.fit .fsum .sub { font-size: .8rem; }
+.fit .kcsum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fit .kcsum > div { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 8px 2px; border-radius: 14px; background: var(--gold-a); min-width: 0; }
+.fit .kcsum b { font-size: 1.1rem; font-weight: 800; color: var(--text); }
+.fit .kcsum small { font-size: .68rem; color: var(--mute); line-height: 1.35; }
+.fit .fsess { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fit .fsess b { font-weight: 800; font-size: 1.02rem; min-width: 0; }
+.fit .fsess .count { flex: none; }
+.fit .fses { padding: 12px; }
+.fit .fses h2 { margin: 0 0 6px; font-size: 1rem; }
+.fit .fex { margin: 0; }
+.fit .fex li { padding: 10px; }
+.fit .fx + .fx { margin-top: 10px; }
+.fit .how { color: var(--mute); font-size: .8rem; line-height: 1.6; margin-top: 2px; }
+.fit .sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding-inline-start: 32px; }
+.fit .set { min-width: 44px; min-height: 40px; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--gv-sur); color: var(--text);
+  font: 700 .9rem/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+.fit .set.on { background: var(--gv-acc); border-color: var(--gv-acc); color: var(--gv-on); }
+.fit .exdone .set { opacity: .75; }
+.fit .grp { font-size: .78rem; }
+.fit .frest { display: grid; gap: 4px; text-align: center; padding: 20px 14px; }
+.fit .frest b { font-size: 1.1rem; color: var(--accent); }
+.fit .frest p { margin: 0; color: var(--mute); }
+.fit .fweek h2 { margin: 0 0 6px; font-size: 1rem; }
+.fit .fweek ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fit .fweek button { width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 12px;
+  border: 1px solid transparent; background: none; color: var(--text); font-family: inherit; cursor: pointer; text-align: start; }
+.fit .fweek span { color: var(--mute); font-size: .85rem; flex: none; }
+.fit .fweek b { font-weight: 600; font-size: .88rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fit .fweek li.on button { border-color: var(--gv-acc); background: var(--gold-a); }
+/* the rest timer: a bar above the tabs; its gold line runs down with the time */
+.ftimer { position: fixed; inset-inline: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 20px; border: 1px solid var(--gl-edge, var(--line)); background: rgba(20,19,17,.86); color: var(--text);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 12px 30px -12px rgba(0,0,0,.6); overflow: hidden; }
+.ftimer::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; width: calc(var(--p) * 100%); background: var(--accent); transition: width .25s linear; }
+.ftimer span { color: var(--mute); font-size: .85rem; }
+.ftimer b { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-inline-end: auto; color: var(--accent); }
+.ftimer button { min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--text); font-family: inherit; cursor: pointer; }
+@media (min-width: 700px) { .ftimer { inset-inline: auto; inset-inline-end: 24px; width: 360px; } }
+/* gold glass: the timeline and the exercise blocks frosted like the cards */
+html[data-skin] .fit .timeline, html[data-skin] .fit .ex li { background: linear-gradient(160deg, var(--gl-shine), transparent 45%), var(--card); border-color: var(--gl-edge);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+html[data-skin] .fit .timeline { border-radius: 22px; }
+html[data-skin] .fit .ex li { border-radius: 16px; }
+html[data-skin] .fit .wkdays button, html[data-skin] .fit .iconbtn { background: var(--card); border-color: var(--gl-edge); }
+html[data-skin] .fit .wkdays button[aria-pressed="true"] { background: var(--gv-acc); border-color: var(--gv-acc); }

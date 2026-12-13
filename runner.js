@@ -5,10 +5,11 @@
 //   snapshot() / restore(snap): the whole state, for one undo per run
 //   commit(): save + render + refresh reminders, once after all ops
 // run(text) → { say, ask, done: [summary], undo } . The model answers one JSON object:
-//   {"ops":[{"op":"name", ...args}], "say":"one short Persian line of what was done", "ask":"a short question, or empty"}
+//   {"ops":[{"op":"name", ...args}], "say":"one short Persian line of what was done", "ask":"a short question, or empty",
+//    "learn":["a lasting new fact about the user, said in this message"] } (at most 2; the app keeps them: learn.js)
 // Every op is checked first; if any is unknown or fails its check, nothing is applied and the reason comes back as a
 // question (never a guess). Temperature 0, so the same sentence gives the same ops.
-import { askAi } from "./ai.js?v=67";
+import { askAi } from "./ai.js?v=69";
 
 export function makeRunner({ map, ops, state, snapshot, restore, commit, rules = "" }) {
   const opsDoc = Object.entries(ops).map(([k, o]) => `- ${k}: ${o.doc}`).join("\n");
@@ -20,7 +21,8 @@ ops مجاز (فقط همین‌ها؛ اسم و آرگومان‌ها دقیق�
 ${opsDoc}
 
 قواعد:
-- جواب تو فقط و فقط یک شیء JSON است، بدون هیچ متن دیگر: {"ops":[...],"say":"","ask":""}
+- جواب تو فقط و فقط یک شیء JSON است، بدون هیچ متن دیگر: {"ops":[...],"say":"","ask":"","learn":[]}
+- learn: فقط اگر در همین حرف چیز ماندگار و تازه‌ای درباره‌ی خودم گفتم (عادت، سلیقه، آدم مهم، محدودیت، ساعت‌های خوب و بد، چیزی که برایم مهم است)، حداکثر ۲ خط کوتاه سوم‌شخص («صبح‌ها انرژی بیشتری دارد»). کار و قرار روزانه learn نیست. چیزی که در state.about هست را تکرار نکن. وگرنه [].
 - هر op یک شیء است: {"op":"نام", ...آرگومان‌ها}.
 - تاریخ‌ها فقط YYYY-MM-DD میلادی، از جدول «days» در state (روز هفته‌ها همان‌جا هست). ساعت‌ها HH:MM بیست‌وچهارساعته.
 - «شب/عصر/بعدازظهر» با ساعت ۱ تا ۱۱ یعنی +۱۲ (۸ شب = 20:00، ۳ بعدازظهر = 15:00). «از ۳ تا ۸ شب» یعنی 15:00 تا 20:00. «صبح» یعنی همان ساعت.
@@ -48,14 +50,15 @@ ${rules}`;
     const st = state();
     const reply = await askAi(`state:\n${JSON.stringify(st)}\n\n${extra ? extra + "\n\n" : ""}حرف من:\n${text}`, { system, history, temperature: 0, big, maxTokens: 2000 });
     const o = parse(reply); if (!o) return { say: "", ask: "جوابم درست درنیامد؛ یک بار دیگر بگو؟", done: [], raw: reply };
+    const learn = (Array.isArray(o.learn) ? o.learn : []).map(x => String(x || "").trim()).filter(x => x.length > 3 && x.length < 160).slice(0, 2);
     const list = Array.isArray(o.ops) ? o.ops.filter(Boolean) : [];
-    if (!list.length) return { say: String(o.say || ""), ask: String(o.ask || ""), done: [], raw: reply };
+    if (!list.length) return { say: String(o.say || ""), ask: String(o.ask || ""), done: [], learn, raw: reply };
     const bad = check(list, st); if (bad) return { say: "", ask: bad + "؛ دقیق‌ترش را بگو؟", done: [], ops: list, raw: reply };
     const snap = snapshot(), done = [];
     try { for (const x of list) done.push(ops[x.op].apply(x, st)); }
     catch (e) { restore(snap); return { say: "", ask: "نتوانستم انجامش بدهم (" + (e.message || e) + ")؛ یک بار دیگر بگو؟", done: [], ops: list, raw: reply }; }
     commit();
-    return { say: String(o.say || done.filter(Boolean).join("، ")), ask: String(o.ask || ""), done: done.filter(Boolean), ops: list, undo: () => { restore(snap); commit(); }, raw: reply };
+    return { say: String(o.say || done.filter(Boolean).join("، ")), ask: String(o.ask || ""), done: done.filter(Boolean), learn, ops: list, undo: () => { restore(snap); commit(); }, raw: reply };
   }
   return { run, check, parse, system: () => system };
 }

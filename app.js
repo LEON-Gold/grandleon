@@ -4,33 +4,34 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=67";
-import { partsModule, PARTS } from "./parts.js?v=67";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=67";
-import { systemModule, TARGET } from "./system.js?v=67";
-import { coachModule } from "./coach.js?v=67";
-import { visionModule } from "./vision.js?v=67";
-import { syncModule } from "./sync.js?v=67";
-import { assessModule } from "./assess.js?v=67";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=67";
-import { pushModule } from "./push.js?v=67";
-import { overviewModule } from "./overview.js?v=67";
-import { routineModule } from "./routine.js?v=67";
-import { inbodyModule } from "./inbody.js?v=67";
-import { calendarModule } from "./calendar.js?v=67";
-import { autoGoals, checkLine } from "./autogoal.js?v=67";
-import { plannerModule } from "./planner.js?v=67";
-import { lockModule } from "./lock.js?v=67";
-import { autoModule } from "./auto.js?v=67";
-import { voiceModule } from "./voice.js?v=67";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=67";
-import { agentModule } from "./agent.js?v=67";
-import { chatModule } from "./chat.js?v=67";
-import { filesModule } from "./files.js?v=67";
-import { insightModule } from "./insight.js?v=67";
-import { therapistModule, CARD } from "./therapist.js?v=67";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=67";
-import { glassModule } from "./glass.js?v=67";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=69";
+import { partsModule, PARTS } from "./parts.js?v=69";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=69";
+import { systemModule, TARGET } from "./system.js?v=69";
+import { coachModule } from "./coach.js?v=69";
+import { visionModule } from "./vision.js?v=69";
+import { syncModule, stamp, body as syncBody } from "./sync.js?v=69";
+import { assessModule } from "./assess.js?v=69";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=69";
+import { pushModule } from "./push.js?v=69";
+import { overviewModule } from "./overview.js?v=69";
+import { routineModule } from "./routine.js?v=69";
+import { inbodyModule } from "./inbody.js?v=69";
+import { calendarModule } from "./calendar.js?v=69";
+import { autoGoals, checkLine } from "./autogoal.js?v=69";
+import { plannerModule } from "./planner.js?v=69";
+import { lockModule } from "./lock.js?v=69";
+import { autoModule } from "./auto.js?v=69";
+import { voiceModule } from "./voice.js?v=69";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=69";
+import { agentModule } from "./agent.js?v=69";
+import { chatModule } from "./chat.js?v=69";
+import { filesModule } from "./files.js?v=69";
+import { insightModule } from "./insight.js?v=69";
+import { therapistModule, CARD } from "./therapist.js?v=69";
+import { learnModule } from "./learn.js?v=69";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=69";
+import { glassModule } from "./glass.js?v=69";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -91,8 +92,18 @@ function load() {
   return s;
 }
 // every save marks the time of a real change and asks sync to push it (sync.js)
-let lastJ = "";
-const save = () => { const { mt, ...r } = S, j = JSON.stringify(r); if (j !== lastJ) { if (lastJ) S.mt = Date.now(); lastJ = j; if (typeof sync !== "undefined") sync.soon(); } localStorage.setItem(KEY, JSON.stringify(S)); };
+// v69: each changed spot also gets a time stamp in S._ts, so two devices' edits merge per field (sync.js merge3)
+const APP_V = 69;
+let lastJ = "", prevS = null;
+const save = () => {
+  const j = JSON.stringify(syncBody(S));
+  if (j !== lastJ) {
+    if (!prevS) { try { prevS = JSON.parse(localStorage.getItem(KEY)); } catch {} }
+    if (prevS) { S.mt = Date.now(); S._ts = stamp(prevS, S, S._ts || {}); }
+    lastJ = j; prevS = JSON.parse(j); if (typeof sync !== "undefined") sync.soon();
+  }
+  localStorage.setItem(KEY, JSON.stringify(S));
+};
 const last = k => { const L = S.scores[k]; return L.length ? L[L.length - 1][1] : 0; };
 const first = k => { const L = S.scores[k]; return L.length ? L[0][1] : 0; };
 // the computed score (score.js): 60% the last 30 days' data, 40% the self score
@@ -253,9 +264,12 @@ const qRead = (f, s, q) => Object.assign(q, { t: f.get("t").trim(), s, xp: Math.
 const goalCard = all => g => { const ok = g.steps.filter(s => s.ok).length, p = g.steps.length ? Math.round(ok / g.steps.length * 100) : 0; return `<section class="card goal" style="--c:${cv(g.s)}">
     <div class="gh"><div><b>${esc(g.t)}</b><div class="when">${DIMS[g.s][0]}${g.end ? ` · ${fa(g.days || dbt(g.start || g.end, g.end))} روز · تا ${faDayJ(g.end)} · ${dbt(today(), g.end) >= 0 ? fa(dbt(today(), g.end)) + " روز مانده" : "زمانش گذشته"}` : g.when ? " · تا " + esc(g.when) : ""}</div>${g.why ? `<small class="gwhy">${esc(g.why)}</small>` : ""}</div><span class="pct num">${fa(p)}٪</span></div>
     <div class="bar"><i style="width:${p}%"></i></div>
-    <ul class="steps">${g.steps.map(s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}${s.due ? `<small class="due${!s.ok && s.due < today() ? " late" : ""}">${s.ok && s.auto ? "خودش تیک خورد · " : s.miss ? "نرسید · " : ""}تا ${faDayJ(s.due)}</small>` : ""}${s.check ? `<small class="chk">${esc(checkLine(s))}</small>` : ""}</span></li>`).join("")}</ul>
-    ${all ? `<form class="addstep" data-g="${g.id}"><input name="t" placeholder="قدم تازه…" autocomplete="off"><button class="btn ghost">افزودن</button></form>` : ""}
+    ${stepsOf(g, all)}
   </section>`; };
+// one goal step (tap to tick), and a goal's whole step list with the add form (also used by glass.js on «اهداف»)
+const stepLi = g => s => `<li class="${s.ok ? "ok" : ""}" data-g="${g.id}" data-s="${s.id}"><span class="box">${s.ok ? "✓" : ""}</span><span>${esc(s.t)}${s.due ? `<small class="due${!s.ok && s.due < today() ? " late" : ""}">${s.ok && s.auto ? "خودش تیک خورد · " : s.miss ? "نرسید · " : ""}تا ${faDayJ(s.due)}</small>` : ""}${s.check ? `<small class="chk">${esc(checkLine(s))}</small>` : ""}</span></li>`;
+const stepsOf = (g, all) => `<ul class="steps">${g.steps.map(stepLi(g)).join("")}</ul>
+    ${all ? `<form class="addstep" data-g="${g.id}"><input name="t" placeholder="قدم تازه…" autocomplete="off"><button class="btn ghost">افزودن</button></form>` : ""}`;
 function goals(all) {
   const G = all ? S.goals : S.goals.filter(g => g.steps.some(s => !s.ok)).slice(0, 2);
   if (!all && !G.length) return "";
@@ -332,12 +346,12 @@ const sys = systemModule({
   go: (k, s) => { tab = "dims"; dim = k; sub = s; render(); top(); }, coach: () => coach,
 });
 // the coach in the owner's Claude app (coach.js)
-const coach = coachModule({
+const coach = coachModule({ about: () => learn.about(),
   get S() { return S; }, get sys() { return sys; }, get planner() { return planner; }, get routine() { return routine; }, get inbody() { return inbody; }, get vision() { return vision; }, get voice() { return voice; }, save: () => save(), render: () => render(), toast: t => toast(t),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), undoable: (before, msg) => undoable(before, msg), say: t => say(t),
 });
 // «هوش لئون» (agent.js + runner.js): one sentence → the right things in the right places, one undo
-const agent = agentModule({ get S() { return S; }, get planner() { return planner; }, get auto() { return auto; }, get coach() { return coach; }, get push() { return push; },
+const agent = agentModule({ about: () => learn.about(), get S() { return S; }, get planner() { return planner; }, get auto() { return auto; }, get coach() { return coach; }, get push() { return push; },
   save: () => save(), render: () => render(), replace: x => { S = x; } });
 let lastAsk = null; // the agent's open question: the next sentence is the answer to it (5 minutes)
 async function tell(text, calDay) {
@@ -346,6 +360,7 @@ async function tell(text, calDay) {
   const off = thinking("هوش لئون در حال فکر…"); let r; const before = JSON.parse(JSON.stringify(S));
   try { r = await agent.run(text, { history, extra: calDay ? `این جمله را در «تقویم» روی روز ${calDay} گفته‌ام (اگر روز نگفتم، همان روز).` : "" }); }
   catch (e) { off(); toast(e.say || "هوش لئون جواب نداد"); return; }
+  learn.add(r.learn, "voice");
   off(); lastAsk = r.ask && !r.done.length ? { text: (history.length ? lastAsk.text + "\n" : "") + text, ask: r.ask, at: Date.now() } : null;
   const V = S.voice || (S.voice = { notes: [], who: "" }); V.notes.push({ id: Math.random().toString(36).slice(2, 9), ts: Date.now(), day: today(), t: text.slice(0, 600), said: r.done.length ? ["هوش لئون"] : [], reply: (r.done.length ? r.say : r.ask || r.say || "").slice(0, 300) }); V.notes = V.notes.slice(-200);
   (S.chat || (S.chat = { msgs: [] })).msgs.push({ id: Math.random().toString(36).slice(2, 10), by: "me", ts: Date.now(), t: text.slice(0, 2000), src: "voice" }); chat.keep(before, r, "voice");
@@ -391,15 +406,17 @@ const auto = autoModule({ get S() { return S; }, save: () => save(), render: () 
 const voice = voiceModule({ get S() { return S; }, get auto() { return auto; }, save: () => save(), render: () => render(), toast: t => toast(t), today, addDays: (d, n) => addD(d, n),
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)), brief: () => { const y = sys.state(); return y.briefDay === today() && y.brief ? y.brief : ""; }, coachGo: () => coach.go(), calOpen: d => cal.open(d), faDay: d => faDay(d), coachReply: (id, t) => coach.quick(id, t), agent: (t, calDay) => hasAi() ? (calDay === "chat" ? chat.send(t) : tell(t, calDay), true) : false });
 // «مربی» tab (chat.js): the thread with «هوش لئون», same ops layer, an undo chip on every action
-const chat = chatModule({ get S() { return S; }, run: (t, history) => agent.run(t, { history }), mic: { state: () => voice.state(), toggle: () => voice.chatMic() },
+const chat = chatModule({ get S() { return S; }, run: async (t, history) => { const r = await agent.run(t, { history }); learn.add(r.learn, "chat"); return r; },
+  msgTail: m => learn.tail(m), top: () => learn.card(), mic: { state: () => voice.state(), toggle: () => voice.chatMic() },
   save: () => save(), render: () => render(), toast: t => toast(t),
   attach: (f, hint) => files.read(f, hint),
-  topics: { card: kind => helpCard(kind), sections: () => insight.sections(), parts: k => insight.parts(k), label: (k, id) => insight.label(k, id),
-    ask: (k, id, q, history) => insight.therapy(k) ? talk(k, q, history) : askAi(q, { system: insight.SYS + "\n\nداده (فقط همین بخش):\n" + JSON.stringify({ امروز: today(), ...insight.data(k, id) }).replace(/\d{4}-\d\d-\d\d/g, d => faDayJ(d)), history, maxTokens: 900, temperature: 0.2 }) }, told: r => { if (tab === "coach") return; say(r.ask || r.say); if (r.done && r.done.length) undoable(() => chat.undo(r.id), "برگشت"); } });
+  topics: { badge: k => insight.therapy(k) ? "حالت هم‌صحبت" : "", card: kind => helpCard(kind), sections: () => insight.sections(), parts: k => insight.parts(k), label: (k, id) => insight.label(k, id),
+    ask: (k, id, q, history) => insight.therapy(k) ? talk(k, q, history) : askAi(q, { system: insight.SYS + "\n\nداده (فقط همین بخش):\n" + JSON.stringify({ امروز: today(), ...insight.data(k, id), آنچه_درباره‌ام_می‌دانی: learn.about(15) }).replace(/\d{4}-\d\d-\d\d/g, d => faDayJ(d)), history, maxTokens: 900, temperature: 0.2 }) }, told: r => { if (tab === "coach") return; say(r.ask || r.say); if (r.done && r.done.length) undoable(() => chat.undo(r.id), "برگشت"); } });
+const learn = learnModule({ get S() { return S; }, save: () => save(), render: () => render(), toast: t => toast(t) });
 const insight = insightModule({ get S() { return S; }, life: () => ov.life(Object.fromEntries(DK.map(k => [k, dimScore(S, k).final]))), rank: lv => rankOf(lv) });
 // «هم‌صحبت» for ذهن/روان/معنا (therapist.js): safety check, then the talk on Opus; ops (task.add/task.repeat/note.add)
 // only after «آره», applied through the agent's own ops and marked by: "therapist" (its homework)
-const therapist = therapistModule({ get S() { return S; }, voiceNotes: () => voice.forCoach(), who: () => voice.who(), msgs: () => ((S.chat || {}).msgs || []).filter(m => m.fk && insight.therapy(m.fk)) });
+const therapist = therapistModule({ about: () => learn.about(), get S() { return S; }, voiceNotes: () => voice.forCoach(), who: () => voice.who(), msgs: () => ((S.chat || {}).msgs || []).filter(m => m.fk && insight.therapy(m.fk)) });
 async function talk(k, q, history) {
   const r = await therapist.talk(k, q, history), done = [], ids = new Set(S.quests.map(x => x.id));
   for (const o of r.ops) { const op = agent.ops[o.op]; const x = { ...o, dim: o.dim || k }; if (!op || op.check(x)) continue; try { done.push(op.apply(x)); } catch {} }
@@ -409,7 +426,7 @@ async function talk(k, q, history) {
 }
 const tel = t => esc(t).replace(/(۱۴۸۰|۱۲۳|۱۱۵)/g, n => `<a href="tel:${n.replace(/[۰-۹]/g, c => "۰۱۲۳۴۵۶۷۸۹".indexOf(c))}">${n}</a>`);
 const helpCard = kind => { const L = CARD.split("\n"); if (kind === "abuse") { const i = L.findIndex(l => l.includes("۱۲۳")); if (i > 1) L.splice(1, 0, L.splice(i, 1)[0]); L.push("اگر در خطری، جای امن اولویت اوله."); } return `<div>${tel(L.join("\n"))}</div>`; };
-const files = filesModule({ get S() { return S; }, get inbody() { return inbody; }, save: () => save() });
+const files = filesModule({ get S() { return S; }, get inbody() { return inbody; }, get routine() { return routine; }, save: () => save() });
 // «تقویم» (calendar.js): the day on a 24-hour line, every block editable
 const cal = calendarModule({
   get S() { return S; }, agenda: d => planner.agenda(d), routine, cv: k => cv(k), coachGo: () => coach.go(), save: () => save(), render: () => render(), toast: t => toast(t),
@@ -428,7 +445,8 @@ const ov = overviewModule({
   sheet: (html, onOk) => sheet(html, null, f => onOk(f)),
 });
 // the glass dashboard skin (glass.js): home, «پیشرفت» and the dimension pages
-const glass = glassModule({ get S() { return S; }, get sys() { return sys; }, ov, fa, esc, cv, DIMS, need, rank: rankOf, render: () => render() });
+const glass = glassModule({ get S() { return S; }, get sys() { return sys; }, ov, fa, esc, cv, DIMS, need, rank: rankOf, render: () => render(),
+  get vision() { return vision; }, stepLi: (g, s) => stepLi(g)(s), stepsOf: g => stepsOf(g, true) });
 
 // phone reminders through the Leon server (push.js)
 const push = pushModule({ get S() { return S; }, get sys() { return sys; }, agenda: d => planner.agenda(d), save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
@@ -436,7 +454,9 @@ const push = pushModule({ get S() { return S; }, get sys() { return sys; }, agen
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
   get S() { return S; },
-  replace: x => { S = x; const { mt, ...r } = S; lastJ = JSON.stringify(r); localStorage.setItem(KEY, JSON.stringify(S)); render(); },
+  replace: x => { S = x; lastJ = JSON.stringify(syncBody(S)); prevS = JSON.parse(lastJ); localStorage.setItem(KEY, JSON.stringify(S)); render(); },
+  appV: APP_V,
+  stale: () => toast("نسخه‌ی تازه آمد؛ برنامه دوباره باز می‌شود"),
 });
 
 // goal steps that reached their number tick themselves (autogoal.js); points as for a hand tick
@@ -469,7 +489,7 @@ function render() {
   rollDay(); snapshot(S, DK); sys.refresh(); save();
   if (assessOn + tab + dim + sub === lastTab) $("#app").classList.remove("enter"); // a plain refresh of the same page does not replay the entrance
   $("#app").innerHTML = assessOn ? assess.page() : tab === "home" ? ov.brand() + homeTop(glass.home(ov.page())) : tab === "today" ? `<h1 class="ptitle">کارهای امروز</h1><p class="psub">مأموریت‌های سیستم و کارهای خودت؛ تیک بزن تا امتیاز بگیری.</p>` + sys.panel(DIMS, cv) + quests()
-    : tab === "dims" ? (dim ? (sub ? askBtn(dim, sub) + (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? vision.card() + goals(true) : tab === "cal" ? voice.calCard(cal.day()) + cal.page() : tab === "coach" ? (hasAi() ? chat.page() : noKey()) : me();
+    : tab === "dims" ? (dim ? (sub ? askBtn(dim, sub) + (sub === "routine" ? routine.page() : sub === "inbody" ? inbody.page() : parts.has(sub) ? parts.page(dim, sub) : (sub === "diet" || sub === "workout") && routine.has(sub) && !routine.classic() ? routine.page(sub) : body.page(sub)) : dimPage(dim)) : progressPage()) : tab === "goals" ? glass.goals() : tab === "cal" ? voice.calCard(cal.day()) + cal.page() : tab === "coach" ? (hasAi() ? (learn.checkIn(o => chat.post(o)), chat.page()) : noKey()) : me();
   document.body.classList.toggle("ai", hasAi()); // with a key the copy-paste buttons hide (chat.css)
   if (tab === "coach") chat.down();
   document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("on", b.dataset.tab === tab); b.toggleAttribute("aria-current", b.dataset.tab === tab); });
@@ -514,6 +534,7 @@ document.addEventListener("click", e => {
   if (pp && parts.click(pp)) return;
   const b = e.target.closest("[data-sub],[data-tick],[data-wday],[data-new],[data-edit],[data-delplan],[data-q5],[data-act=back-body],[data-act=ics-sleep]");
   if (b && body.click(b)) return;
+  if (learn.click(e.target)) return;
   const ak = e.target.closest("[data-ask]");
   if (ak) { const [k, id] = ak.dataset.ask.split("|"); chat.focus(k, id || "*"); tab = "coach"; dim = null; sub = null; render(); top(); return; }
   const t = e.target.closest("[data-tab],[data-dim],[data-score],[data-del],[data-q],[data-g][data-s],[data-act]"); if (!t) return;
