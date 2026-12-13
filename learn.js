@@ -2,7 +2,7 @@
 // says (the runner's «learn» lines: chat, «بگو»), kept as short dated lines with their source. Not a full profile: it keeps
 // discovering him. He can edit or delete any line in «مربی»; every few days the chat checks one line with him («درسته؟»).
 // whoAmI stays the short base; this list goes into each call trimmed (about()). Data: S.learn = [{id, t, day, src, ok?}].
-import { today, addDays, faDay } from "./jdate.js?v=70";
+import { today, addDays, faDay } from "./jdate.js?v=71";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

@@ -1,7 +1,7 @@
 // «هوش لئون» chat tab, generic: a thread (kept in the synced state, last 200), a box with mic and send, «امروز چه کردم» on
 // top with an undo chip on every action. The app gives: S (state holder), run(text, history) → {say, ask, done, ops},
 // mic {state(), toggle()}, save/render/toast. Undo diffs stay on this device only (localStorage), never in sync.
-import { diff, revert } from "./undo.js?v=70";
+import { diff, revert } from "./undo.js?v=71";
 
 const UK = "grandleon.undo", KEEP = 200, SEND = 20;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -30,7 +30,7 @@ export function chatModule(ctx) {
   // a question about the focused part: answer only (no ops), with that part's data; the thread keeps the label
   async function askTopic(text) {
     const { k, id } = focus, label = ctx.topics.label(k, id), hist = C().msgs.filter(m => m.fk === k && (m.fid || "") === (id || "")).slice(-20).map(m => ({ role: m.by === "me" ? "user" : "assistant", content: m.t }));
-    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000), fk: k, fid: id || "", f: label }); busy = true; draft = ""; ctx.save(); ctx.render(); down();
+    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000), fk: k, fid: id || "", f: label }); busy = true; draft = ""; ctx.save(); ctx.render(); down(true);
     // the answer: a string, or {t, done, ops, card, chip, note, risk} (therapist mode: help card, ops after «آره»)
     const before = JSON.parse(JSON.stringify(ctx.S)); let r;
     try { r = await ctx.topics.ask(k, id, text, hist); } catch (e) { r = e.say || "هوش لئون الان جواب نداد؛ دوباره بپرس"; }
@@ -39,7 +39,7 @@ export function chatModule(ctx) {
     const extra = { fk: k, fid: id || "", f: label, ...(r.card ? { card: r.card } : {}), ...(r.chip ? { chip: 1 } : {}), ...(r.note ? { note: r.note } : {}), ...(r.risk && r.risk !== "none" ? { risk: r.risk } : {}) };
     if (r.done && r.done.length) { const mid = keep(before, { say: r.t, done: r.done, ops: r.ops }); Object.assign(C().msgs.find(m => m.id === mid), { t: String(r.t).slice(0, 2000) }, extra); }
     else C().msgs.push({ id: uid(), by: "ai", ts: Date.now(), t: String(r.t || "").slice(0, 2000), ...extra });
-    C().msgs = C().msgs.slice(-KEEP); ctx.save(); ctx.render(); down();
+    C().msgs = C().msgs.slice(-KEEP); ctx.save(); ctx.render(); down(true);
   }
   // a line from the app itself (a check-in), not an answer to a message
   function post(o) { C().msgs.push({ id: uid(), by: "ai", ts: Date.now(), ...o }); C().msgs = C().msgs.slice(-KEEP); }
@@ -48,19 +48,19 @@ export function chatModule(ctx) {
     text = String(text || "").trim(); if (!text || busy) return;
     if (focus && ctx.topics) return askTopic(text);
     const hist = history();
-    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000) }); busy = true; draft = ""; ctx.save(); ctx.render(); down();
+    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: text.slice(0, 2000) }); busy = true; draft = ""; ctx.save(); ctx.render(); down(true);
     const before = JSON.parse(JSON.stringify(ctx.S)); let r;
     try { r = await ctx.run(text, hist); }
     catch (e) { r = { say: e.say || "هوش لئون الان جواب نداد؛ دوباره بفرست", done: [], ops: [] }; }
-    busy = false; keep(before, r); ctx.save(); ctx.render(); down();
+    busy = false; keep(before, r); ctx.save(); ctx.render(); down(true);
   }
   // a file (PDF / photo): the app reads it (ctx.attach) and places it; same thread, same undo
   async function file(f, hint) {
     if (!f || busy || !ctx.attach) return;
-    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: "📎 " + String(f.name || "فایل").slice(0, 120) }); busy = true; ctx.save(); ctx.render(); down();
+    C().msgs.push({ id: uid(), by: "me", ts: Date.now(), t: "📎 " + String(f.name || "فایل").slice(0, 120) }); busy = true; ctx.save(); ctx.render(); down(true);
     const before = JSON.parse(JSON.stringify(ctx.S)); let r;
     try { r = await ctx.attach(f, hint); } catch (e) { r = { say: e.say || "فایل خوانده نشد؛ دوباره بفرست", done: [], ops: [] }; }
-    busy = false; r.id = keep(before, r); ctx.save(); ctx.render(); down(); if (ctx.told) ctx.told(r); return r;
+    busy = false; r.id = keep(before, r); ctx.save(); ctx.render(); down(true); if (ctx.told) ctx.told(r); return r;
   }
   function undo(id) {
     const u = loadU(), d = u[id], m = C().msgs.find(x => x.id === id); if (!d || !m) return;
@@ -68,7 +68,27 @@ export function chatModule(ctx) {
     ctx.save(); ctx.render(); ctx.toast(r.conflicts && !r.ok ? "بعدش عوض شده؛ دستی درستش کن" : r.conflicts ? "برگشت؛ جاهایی که بعداً عوض کردی ماند" : "برگشت");
   }
   const canUndo = id => !!loadU()[id];
-  const down = () => requestAnimationFrame(() => { const el = document.getElementById("chlog"); if (el) window.scrollTo({ top: document.documentElement.scrollHeight }); });
+  // v71 (owner: the chat opened at the OLDEST message): it opens at the newest and stays there while he is at the bottom.
+  // «stick» = he is at the bottom; scrolling up lets go (a new reply then doesn't yank him) and shows the round «↓».
+  // On open the end is held for a moment, because the tab switch scrolls to the top after rendering (app.js top()).
+  let stick = true, holdTill = 0, pinT = 0, opened = false;
+  const gapEnd = () => document.documentElement.scrollHeight - innerHeight - scrollY;
+  const toEnd = () => window.scrollTo({ top: document.documentElement.scrollHeight });
+  const fab = () => { let b = document.getElementById("chdown");
+    if (!b) { b = document.createElement("button"); b.id = "chdown"; b.className = "chdown"; b.type = "button"; b.hidden = true; b.setAttribute("aria-label", "برو به آخرین پیام"); b.textContent = "↓";
+      b.addEventListener("click", () => { stick = true; pin(500, true); }); document.body.appendChild(b); }
+    return b; };
+  const showFab = () => { const on = !!document.getElementById("chlog") && !stick && gapEnd() > 160; fab().hidden = !on; };
+  function pin(ms = 900, smooth = false) {
+    const t0 = Date.now(), id = ++pinT; holdTill = t0 + ms; stick = true; fab().hidden = true;
+    if (smooth) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+    const step = () => { if (id !== pinT || !document.getElementById("chlog")) return; if (!smooth || Date.now() - t0 > ms - 150) toEnd(); if (Date.now() - t0 < ms) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  const down = (force = false) => { if (force) stick = true; if (stick) pin(force || opened ? 900 : 300); else showFab(); opened = false; };
+  document.addEventListener("click", () => requestAnimationFrame(() => { if (!document.getElementById("chlog")) fab().hidden = true; }), true); // left «مربی»: no «↓»
+  addEventListener("scroll", () => { if (Date.now() < holdTill) return; stick = gapEnd() < 80; showFab(); }, { passive: true });
+  for (const ev of ["touchstart", "wheel"]) addEventListener(ev, () => { pinT++; holdTill = 0; }, { passive: true }); // his finger wins over the pin
 
   // «امروز چه کردم»: today's actions by the AI (chat and auto-runs), each with undo
   function todayCard() {
@@ -84,6 +104,7 @@ export function chatModule(ctx) {
     return `<div class="chfocus"><button type="button" class="chip${focus ? " on" : ""}" data-ch="pick">${focus ? "درباره‌ی: " + esc(lab) : "بپرس درباره‌ی یک بخش پیشرفت ›"}</button>${focus ? `<button type="button" class="chx" data-ch="unfocus" aria-label="برگرد به کارها">×</button>` : ""}</div>${pick}`;
   }
   function page() {
+    if (!document.getElementById("chlog")) { stick = true; opened = true; } // opening «مربی»: start at the newest
     const M = C().msgs, mic = ctx.mic.state();
     const log = M.length ? M.map(m => `<div class="cm ${m.by === "me" ? "me" : "ai"}${m.undone ? " off" : ""}">${m.card && ctx.topics && ctx.topics.card ? `<div class="chcard" role="alert">${ctx.topics.card(m.card)}</div>` : ""}${m.f ? `<small class="chf">${esc(m.f)}</small>` : ""}<p>${esc(m.t)}</p>${ctx.msgTail ? ctx.msgTail(m) : ""}${m.note ? `<small class="chnote">${esc(m.note)}</small>` : ""}${m.chip && !m.card && ctx.topics && ctx.topics.card ? `<details class="chhelp"><summary>شماره‌های کمک</summary>${ctx.topics.card("help")}</details>` : ""}${m.by === "ai" && m.did && m.did.length > 1 ? `<ul>${m.did.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<footer><time>${hm(m.ts)}</time>${m.by === "ai" && m.did && m.did.length && !m.undone && canUndo(m.id) ? `<button class="chip" data-ch="undo" data-id="${m.id}">برگردان</button>` : m.undone ? "<em>برگشت</em>" : ""}</footer></div>`).join("")
       : `<div class="chempty"><b>هر چه می‌خواهی بگو</b><p>«فردا ساعت ۵ دندان‌پزشکی»، «پنجاه تومن بنزین زدم»، «هدف وزنم را دو ماهه کن»؛ خودم در جای درستش می‌گذارم.${ctx.attach ? "<br>آزمایش InBody یا برنامه‌ی رژیم و ورزش را هم با 📎 بفرست." : ""}</p></div>`;

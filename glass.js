@@ -2,8 +2,8 @@
 // ring and half-ring gauges, slim bars with one lit bar, KPI tile with a sparkline, a segmented «done» bar, a message list).
 // The owner chose black + gold (2026-12-13): html[data-skin="gold"] switches the glass styles in app.css on.
 // Widgets only read state; every number comes from recorded data (a missing value shows «–», never an invented one).
-import { dimScore } from "./score.js?v=70";
-import { today, g2j, MONTHS, faDay, daysBetween } from "./jdate.js?v=70";
+import { dimScore } from "./score.js?v=71";
+import { today, g2j, MONTHS, faDay, daysBetween } from "./jdate.js?v=71";
 
 document.documentElement.dataset.skin = "gold";
 

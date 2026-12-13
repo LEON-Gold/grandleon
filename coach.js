@@ -4,10 +4,10 @@
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
 // v60 (owner via LEON CODER 2026-12-13): with an Arvan key in «تنظیمات» (ai.js) the same message goes straight to the API:
 // one tap → «در حال فکر…» → the same parse/apply → «برگردان» undoes it. No key → the copy-paste way above, unchanged.
-import { dimScore } from "./score.js?v=70";
-import { forCoach as metricsForCoach } from "./metrics.js?v=70";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=70";
-import { hasAi, askAi, thinking } from "./ai.js?v=70";
+import { dimScore } from "./score.js?v=71";
+import { forCoach as metricsForCoach } from "./metrics.js?v=71";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=71";
+import { hasAi, askAi, thinking } from "./ai.js?v=71";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);

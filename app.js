@@ -4,35 +4,35 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=70";
-import { partsModule, PARTS } from "./parts.js?v=70";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=70";
-import { systemModule, TARGET } from "./system.js?v=70";
-import { coachModule } from "./coach.js?v=70";
-import { visionModule } from "./vision.js?v=70";
-import { syncModule, stamp, body as syncBody } from "./sync.js?v=70";
-import { assessModule } from "./assess.js?v=70";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=70";
-import { pushModule } from "./push.js?v=70";
-import { overviewModule } from "./overview.js?v=70";
-import { routineModule } from "./routine.js?v=70";
-import { inbodyModule } from "./inbody.js?v=70";
-import { calendarModule } from "./calendar.js?v=70";
-import { autoGoals, checkLine } from "./autogoal.js?v=70";
-import { plannerModule } from "./planner.js?v=70";
-import { lockModule } from "./lock.js?v=70";
-import { autoModule } from "./auto.js?v=70";
-import { voiceModule } from "./voice.js?v=70";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=70";
-import { agentModule } from "./agent.js?v=70";
-import { chatModule } from "./chat.js?v=70";
-import { runsModule } from "./runs.js?v=70";
-import { filesModule } from "./files.js?v=70";
-import { insightModule } from "./insight.js?v=70";
-import { therapistModule, CARD } from "./therapist.js?v=70";
-import { learnModule } from "./learn.js?v=70";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=70";
-import { glassModule } from "./glass.js?v=70";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=71";
+import { partsModule, PARTS } from "./parts.js?v=71";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=71";
+import { systemModule, TARGET } from "./system.js?v=71";
+import { coachModule } from "./coach.js?v=71";
+import { visionModule } from "./vision.js?v=71";
+import { syncModule, stamp, body as syncBody } from "./sync.js?v=71";
+import { assessModule } from "./assess.js?v=71";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=71";
+import { pushModule } from "./push.js?v=71";
+import { overviewModule } from "./overview.js?v=71";
+import { routineModule } from "./routine.js?v=71";
+import { inbodyModule } from "./inbody.js?v=71";
+import { calendarModule } from "./calendar.js?v=71";
+import { autoGoals, checkLine } from "./autogoal.js?v=71";
+import { plannerModule } from "./planner.js?v=71";
+import { lockModule } from "./lock.js?v=71";
+import { autoModule } from "./auto.js?v=71";
+import { voiceModule } from "./voice.js?v=71";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=71";
+import { agentModule } from "./agent.js?v=71";
+import { chatModule } from "./chat.js?v=71";
+import { runsModule } from "./runs.js?v=71";
+import { filesModule } from "./files.js?v=71";
+import { insightModule } from "./insight.js?v=71";
+import { therapistModule, CARD } from "./therapist.js?v=71";
+import { learnModule } from "./learn.js?v=71";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=71";
+import { glassModule } from "./glass.js?v=71";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -94,7 +94,7 @@ function load() {
 }
 // every save marks the time of a real change and asks sync to push it (sync.js)
 // v69: each changed spot also gets a time stamp in S._ts, so two devices' edits merge per field (sync.js merge3)
-const APP_V = 70;
+const APP_V = 71;
 let lastJ = "", prevS = null;
 const save = () => {
   const j = JSON.stringify(syncBody(S));
