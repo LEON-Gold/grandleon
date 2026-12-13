@@ -4,7 +4,7 @@
 // (timed tasks, the gym, meals): deep work in the owner's best hours (learned from when points were earned), light things
 // later, with short gaps between. Accepting it keeps the times per date (S.dayPlan) for the home timeline and the reminders;
 // «برو پیش مربی» sends the draft to Claude, whose answer («plan») comes back through «وارد کن».
-import { today, addDays, faDay, weekday, qOn } from "./jdate.js?v=71";
+import { today, addDays, faDay, weekday, qOn } from "./jdate.js?v=72";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const en = s => String(s ?? "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
@@ -45,6 +45,8 @@ export function plannerModule(ctx) {
     for (const q of s.quests) if (qOn(q, d)) L.push({ id: q.id, t: q.t, k: q.s, time: planned(d, q.id) || q.time || "", own: !!q.time, ok: d === t && s.done.includes(q.id), src: "q" });
     if (d === t) for (const q of y.q) if (!q.pen) L.push({ id: "s:" + q.id, t: q.t, k: q.k, time: planned(d, "s:" + q.id) || q.time || "", own: !!q.time, ok: !!q.done, sys: true, src: "s" });
     for (const r of ctx.routine.stepsOn(d)) { const tm = planned(d, r.id) || r.time; L.push({ ...r, time: tm, own: !!tm, src: "r" }); }
+    // the phone's own calendar (the iPhone app, native.js): fixed, never moved by the planner
+    for (const e of ((s.phoneCal || {}).ev || [])) if (e.d === d) L.push({ id: "p:" + e.id, t: e.t, k: "work", time: e.time, own: !!e.time, dur: e.dur || 60, ok: false, src: "p", fixed: true });
     // courses: every class day between start and end, and the start day itself (parts.js schedule)
     const C = ((s.parts || {})["mind.courses"] || {}).items || [];
     for (const c of C) if (c.start && c.status !== "تمام شد" && d >= c.start && (!c.end || d <= c.end)) {

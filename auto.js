@@ -165,5 +165,7 @@ export function autoModule(ctx) {
     return false;
   }
   function change() { return false; }
-  return { pull, card, setup, click, change, act, P, lite: () => A().lite !== false };
+  // the iPhone app (native.js) hands Apple Health days straight in, in the same shape as the Shortcut's files
+  const ingest = ev => file(ev, "");
+  return { pull, ingest, card, setup, click, change, act, P, lite: () => A().lite !== false };
 }

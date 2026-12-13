@@ -4,10 +4,10 @@
 // reads that block back: the quests replace the System's own (verifiable ones keep their automatic check).
 // v60 (owner via LEON CODER 2026-12-13): with an Arvan key in «تنظیمات» (ai.js) the same message goes straight to the API:
 // one tap → «در حال فکر…» → the same parse/apply → «برگردان» undoes it. No key → the copy-paste way above, unchanged.
-import { dimScore } from "./score.js?v=71";
-import { forCoach as metricsForCoach } from "./metrics.js?v=71";
-import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=71";
-import { hasAi, askAi, thinking } from "./ai.js?v=71";
+import { dimScore } from "./score.js?v=72";
+import { forCoach as metricsForCoach } from "./metrics.js?v=72";
+import { today, addDays, daysBetween, faFull, weekday } from "./jdate.js?v=72";
+import { hasAi, askAi, thinking } from "./ai.js?v=72";
 
 const DIMS_FA = { body: "بدن", mind: "ذهن", psyche: "روان", work: "کار", money: "پول", people: "روابط", meaning: "معنا", life: "محیط و تفریح" };
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -75,7 +75,7 @@ export function coachModule(ctx) {
       lastNotes: (y.notes || []).slice(-3),
       focusToday: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day === t).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه", focusLast7d: Math.round(((s.focus && s.focus.log) || []).filter(x => x.day > addDays(t, -7)).reduce((a, x) => a + x.sec, 0) / 60) + " دقیقه",
       candidates: C.map(c => ({ id: c.cid, dim: c.k, t: c.t })),
-      todayCalendar: ctx.planner.agenda(t).filter(x => x.src !== "m" && x.src !== "e").sort((a, b) => (a.time || "99").localeCompare(b.time || "99")).map(x => ({ t: x.t, time: x.time || "", minutes: x.dur || "", own: !!x.own && x.src === "q", done: !!x.ok, moved: ((s.reflow || {}).d === t && (s.reflow.ids || []).includes(x.id)) || undefined })),
+      todayCalendar: ctx.planner.agenda(t).filter(x => x.src !== "m" && x.src !== "e").sort((a, b) => (a.time || "99").localeCompare(b.time || "99")).map(x => ({ t: x.t, time: x.time || "", minutes: x.dur || "", own: !!x.own && (x.src === "q" || x.src === "p"), done: !!x.ok, moved: ((s.reflow || {}).d === t && (s.reflow.ids || []).includes(x.id)) || undefined })),
       tomorrowEntered: s.quests.filter(q => q.date === addDays(t, 1) && q.time).map(q => ({ t: q.t, time: q.time })),
       // what I eat, train and do each day in numbers (metrics.js), and the outlook (vision.js)
       last7days: metricsForCoach(s, ctx.routine),

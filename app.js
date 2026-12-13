@@ -4,35 +4,36 @@
 // Everything lives on this device (localStorage "grandleon.v1"). Each section is its own function below (hero, radar,
 // dims, dimPage, quests, goals, me) so each can be redesigned or remodelled on its own.
 
-import { bodyModule, blank as bodyBlank } from "./body.js?v=71";
-import { partsModule, PARTS } from "./parts.js?v=71";
-import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=71";
-import { systemModule, TARGET } from "./system.js?v=71";
-import { coachModule } from "./coach.js?v=71";
-import { visionModule } from "./vision.js?v=71";
-import { syncModule, stamp, body as syncBody } from "./sync.js?v=71";
-import { assessModule } from "./assess.js?v=71";
-import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=71";
-import { pushModule } from "./push.js?v=71";
-import { overviewModule } from "./overview.js?v=71";
-import { routineModule } from "./routine.js?v=71";
-import { inbodyModule } from "./inbody.js?v=71";
-import { calendarModule } from "./calendar.js?v=71";
-import { autoGoals, checkLine } from "./autogoal.js?v=71";
-import { plannerModule } from "./planner.js?v=71";
-import { lockModule } from "./lock.js?v=71";
-import { autoModule } from "./auto.js?v=71";
-import { voiceModule } from "./voice.js?v=71";
-import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=71";
-import { agentModule } from "./agent.js?v=71";
-import { chatModule } from "./chat.js?v=71";
-import { runsModule } from "./runs.js?v=71";
-import { filesModule } from "./files.js?v=71";
-import { insightModule } from "./insight.js?v=71";
-import { therapistModule, CARD } from "./therapist.js?v=71";
-import { learnModule } from "./learn.js?v=71";
-import { enter, pullToRefresh, fitViewport } from "./fx.js?v=71";
-import { glassModule } from "./glass.js?v=71";
+import { bodyModule, blank as bodyBlank } from "./body.js?v=72";
+import { partsModule, PARTS } from "./parts.js?v=72";
+import { dimScore, snapshot, histAt, histFirst } from "./score.js?v=72";
+import { systemModule, TARGET } from "./system.js?v=72";
+import { coachModule } from "./coach.js?v=72";
+import { visionModule } from "./vision.js?v=72";
+import { syncModule, stamp, body as syncBody } from "./sync.js?v=72";
+import { assessModule } from "./assess.js?v=72";
+import { g2j, faFull as faFullJ, jPicker, jRelabel, readJ, weekday as wdJ, faDay as faDayJ, addDays as addD, daysBetween as dbt, qOn } from "./jdate.js?v=72";
+import { pushModule } from "./push.js?v=72";
+import { overviewModule } from "./overview.js?v=72";
+import { routineModule } from "./routine.js?v=72";
+import { inbodyModule } from "./inbody.js?v=72";
+import { calendarModule } from "./calendar.js?v=72";
+import { autoGoals, checkLine } from "./autogoal.js?v=72";
+import { plannerModule } from "./planner.js?v=72";
+import { lockModule } from "./lock.js?v=72";
+import { autoModule } from "./auto.js?v=72";
+import { voiceModule } from "./voice.js?v=72";
+import { hasAi, setAiKey, askAi, MODELS, thinking } from "./ai.js?v=72";
+import { agentModule } from "./agent.js?v=72";
+import { chatModule } from "./chat.js?v=72";
+import { runsModule } from "./runs.js?v=72";
+import { nativeModule } from "./native.js?v=72";
+import { filesModule } from "./files.js?v=72";
+import { insightModule } from "./insight.js?v=72";
+import { therapistModule, CARD } from "./therapist.js?v=72";
+import { learnModule } from "./learn.js?v=72";
+import { enter, pullToRefresh, fitViewport } from "./fx.js?v=72";
+import { glassModule } from "./glass.js?v=72";
 fitViewport();
 
 const KEY = "grandleon.v1";
@@ -94,7 +95,7 @@ function load() {
 }
 // every save marks the time of a real change and asks sync to push it (sync.js)
 // v69: each changed spot also gets a time stamp in S._ts, so two devices' edits merge per field (sync.js merge3)
-const APP_V = 71;
+const APP_V = 72;
 let lastJ = "", prevS = null;
 const save = () => {
   const j = JSON.stringify(syncBody(S));
@@ -455,6 +456,8 @@ const glass = glassModule({ get S() { return S; }, get sys() { return sys; }, ov
 
 // phone reminders through the Leon server (push.js)
 const push = pushModule({ get S() { return S; }, get sys() { return sys; }, agenda: d => planner.agenda(d), save: () => save(), toast: t => toast(t), render: () => render(), DIMS });
+// the iPhone app (../ios): Apple Health, the phone's calendar and local reminders (native.js); nothing in Safari
+const native = nativeModule({ get S() { return S; }, health: ev => auto.ingest(ev), save: () => save(), render: () => render(), toast: t => toast(t), items: () => push.items() });
 
 // sync between devices through the private data repo (sync.js)
 const sync = syncModule({
@@ -473,7 +476,7 @@ function goalsTick() {
 // missed steps of today get a new time (planner.reflow), and «روتین من» is read again; on open, on return and every 10 minutes
 function keepUp() {
   try { const m = planner.reflow(); if (m.length) { save(); render(); push.soon && push.soon(); toast(m.length === 1 ? `«${m[0].t}» عقب افتاد؛ مربی ساعت ${m[0].time.replace(/\d/g, c => "۰۱۲۳۴۵۶۷۸۹"[c])} گذاشت` : `${fa(m.length)} کار عقب افتاده ساعت تازه گرفتند`); } } catch {}
-  routine.refresh(); auto.pull();
+  routine.refresh(); auto.pull(); native.ask();
   (sync.status().on ? sync.run() : Promise.resolve()).then(() => runs.tick()).catch(() => {}); // pull first, so two devices don't both run a job
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) keepUp(); });
@@ -502,7 +505,7 @@ function render() {
   const view = assessOn + tab + dim + sub; if (view !== lastTab) { lastTab = view;
     const dir = tab !== lastTabName ? Math.sign(ORDER.indexOf(tab) - ORDER.indexOf(lastTabName)) : (dim || sub || assessOn ? 1 : -1); lastTabName = tab;
     enter($("#app"), dir); }
-  push.soon();
+  push.soon(); native.soon();
 }
 
 // ---------------- sheets (add a quest / a goal) ----------------
@@ -627,4 +630,4 @@ lock.gate(); if (!document.getElementById("lock")) inbody.importHash();
 seed().then(() => sync.start());
 pullToRefresh(document.scrollingElement, $("#app"), async () => { if (sync.status().on) await sync.run(); lastTab = ""; render(); });
 // local tests only (headless checks on 127.0.0.1 / localhost): a handle on the modules; never on the live site
-if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, runs, agent, tell, sync, chat, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };
+if (/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) window.__gl = { get S() { return S; }, set S(x) { S = x; }, coach, runs, native, agent, tell, sync, chat, voice, planner, routine, auto, sys, save: () => save(), render: () => render(), get tab() { return tab; }, set tab(x) { tab = x; render(); } };
