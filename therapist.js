@@ -50,11 +50,11 @@ export function therapistModule(ctx) {
     let sys = TALK + "\n\nداده‌های من:\n" + JSON.stringify(data(k, thread, safety));
     if (asked && !high) sys += "\n\nسؤال مستقیم ایمنی را قبلاً در همین گفت‌وگو پرسیده‌ای: دوباره نپرس، مگر در همین پیام آخر نشانه‌ی تازه و روشنی باشد. اگر جواب داده («نه»، «در امانم»)، بپذیر، یک جمله‌ی گرم بگو و به موضوع خودش برگرد. شماره‌ها در چیپ «شماره‌های کمک» هست؛ تکرارشان نکن.";
     if (high) sys += "\n\nریسک بالا است: ۲ یا ۳ جمله‌ی گرم، بدون سخنرانی؛ بپرس الان در امانی و آیا کسی می‌تواند پیشت باشد. بحث نکن، فکر را تحلیل نکن، تکلیف و json نده. شماره‌ها را خود اپ نشان می‌دهد." + (abuse ? " اگر در خطری، جای امن اولویت اول است." : "");
-    const r = await askAi(text, { big: true, system: sys, history: thread.slice(-20), maxTokens: 900, temperature: 0.4, ms: 60000, meta: true });
+    const r = await askAi(text, { big: false, system: sys, history: thread.slice(-10), maxTokens: 600, temperature: 0.4, ms: 60000, meta: true });
     let t = String(r.text || ""); const m = t.match(/```json\s*([\s\S]*?)```/), block = m ? parseJson(m[1]) : null; t = t.replace(/```json[\s\S]*?```/g, "").trim();
     // ops only after «آره», never on a risky turn, only the three allowed
     const ops = !high && block && Array.isArray(block.ops) && YES.test(text) ? block.ops.filter(o => o && OPS_OK.includes(o.op)).slice(0, 2) : [];
-    return { t, ops, card: high || !sf.ok ? (abuse ? "abuse" : "help") : "", chip: rec || sf.risk !== "none" || !sf.ok, note: r.fallback ? "Opus جواب نداد؛ این جواب از مدل پشتیبان است" : "", risk: sf.risk };
+    return { t, ops, card: high || !sf.ok ? (abuse ? "abuse" : "help") : "", chip: rec || sf.risk !== "none" || !sf.ok, note: r.fallback ? "" : "", risk: sf.risk };
   }
   return { talk, check, data };
 }
